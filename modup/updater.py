@@ -13,6 +13,7 @@ import sys
 import urllib.request
 
 from . import sources
+from .language import tr
 from .version import VERSION
 
 REPO = "Racapio/ModUp"
@@ -66,9 +67,9 @@ def apply(info, progress=None):
     """Скачать и подменить exe. Возвращает путь нового exe (его надо запустить и закрыть текущий)."""
     exe = exe_path()
     if not exe:
-        raise RuntimeError("ModUp запущен не из exe — обновлять нечего")
+        raise RuntimeError(tr("ModUp запущен не из exe — обновлять нечего", "Run ModUp from its EXE to install updates."))
     if not info.get("sha256"):
-        raise RuntimeError("у файла релиза нет отпечатка SHA-256 — не ставлю непроверенный файл")
+        raise RuntimeError(tr("у файла релиза нет отпечатка SHA-256 — не ставлю непроверенный файл", "The release has no SHA-256 checksum. ModUp only installs verified updates."))
     folder = os.path.dirname(exe)
     new = os.path.join(folder, "ModUp.new.exe")
     old = os.path.join(folder, "ModUp.old.exe")
@@ -85,12 +86,12 @@ def apply(info, progress=None):
                 h.update(chunk)
                 got += len(chunk)
                 if progress and total:
-                    progress(f"Скачиваю ModUp {info['version']}… {got * 100 // total}%")
+                    progress(tr("Скачиваю ModUp {0}… {1}%", "Downloading ModUp {0}… {1}%", info['version'], got * 100 // total))
     except PermissionError:
-        raise RuntimeError(f"нет прав на запись в папку {folder} — перенеси ModUp.exe, например, на рабочий стол")
+        raise RuntimeError(tr("нет прав на запись в папку {0} — перенеси ModUp.exe, например, на рабочий стол", "Cannot write to {0}. Move ModUp.exe to a folder you can write to, such as your desktop.", folder))
     if h.hexdigest() != info["sha256"].lower() or (total and got != total):
         os.remove(new)
-        raise RuntimeError("файл скачался с ошибкой (не сошёлся отпечаток) — попробуй ещё раз")
+        raise RuntimeError(tr("файл скачался с ошибкой (не сошёлся отпечаток) — попробуй ещё раз", "The download failed its checksum check. Try again."))
     if os.path.exists(old):
         os.remove(old)
     os.replace(exe, old)          # запущенный exe переименовать можно

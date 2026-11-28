@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import versions
 
+from .language import tr
 from .version import VERSION
 
 UA = f"ModUp/{VERSION} (mod updater; github.com/Racapio/ModUp)"
@@ -35,10 +36,10 @@ def http_json(url, data=None, headers=None, timeout=25):
             return None
         detail = ""
         if e.code == 403 and "github" in url:
-            detail = " (лимит GitHub: 60 запросов в час без токена — добавь токен в настройках)"
+            detail = tr(" (лимит GitHub: 60 запросов в час без токена — добавь токен в настройках)", " (GitHub allows 60 requests per hour without a token. Add a token in Settings.)")
         raise SourceError(f"HTTP {e.code}{detail}") from None
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise SourceError(f"нет связи ({getattr(e, 'reason', e)})") from None
+        raise SourceError(tr("нет связи ({0})", "Network unavailable ({0})", getattr(e, 'reason', e))) from None
 
 
 # ── Modrinth ──
@@ -136,16 +137,16 @@ def github_releases(repo, token="", cache=None):
             c["at"] = _t.time()
             return c["data"]
         if e.code == 404:
-            raise SourceError("репозиторий не найден") from None
+            raise SourceError(tr("репозиторий не найден", "Repository not found")) from None
         if e.code in (403, 429) and c:
             return c["data"]          # лимит — показываем последнее известное
         if e.code in (403, 429):
-            raise SourceError("лимит GitHub (60 проверок в час без токена) — подожди или добавь токен в настройках") from None
+            raise SourceError(tr("лимит GitHub (60 проверок в час без токена) — подожди или добавь токен в настройках", "GitHub rate limit reached (60 requests per hour without a token). Wait or add a token in Settings.")) from None
         raise SourceError(f"HTTP {e.code}") from None
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         if c:
             return c["data"]
-        raise SourceError(f"нет связи ({getattr(e, 'reason', e)})") from None
+        raise SourceError(tr("нет связи ({0})", "Network unavailable ({0})", getattr(e, 'reason', e))) from None
 
 
 _BAD_ASSET = re.compile(r"(?i)(-sources|-dev|-javadoc|-slim|-shadow-dev)\.jar$")
@@ -216,7 +217,7 @@ def pick_github_update(installed_version, installed_filename, releases, loader, 
             "page": rel.get("html_url", ""),
             "published": rel.get("published_at", ""),
         }, ""
-    return None, f"в релизах нет сборки под {game_version or 'эту версию'}"
+    return None, tr("в релизах нет сборки под {0}", "No release contains a build for {0}", game_version or tr("эту версию", "this version"))
 
 
 def _installed_is_prerelease_tag(installed_version, releases):

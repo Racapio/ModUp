@@ -204,7 +204,7 @@ with tempfile.TemporaryDirectory() as td:
     try:
         e._download({"filename": "z.jar"}, os.path.join(td, "y.jar")); ok = False
     except RuntimeError as ex:
-        ok = "3 попытки" in str(ex) and not os.path.exists(os.path.join(td, "y.jar"))
+        ok = "3 attempts" in str(ex) and not os.path.exists(os.path.join(td, "y.jar"))
     en.time.sleep = _sleep
     check("скачивание: три обрыва — понятная ошибка, обрывка нет", ok)
 
@@ -215,6 +215,33 @@ check("обнова: та же версия — не новее", not up.is_newe
 check("обнова: 1.10.0 новее 1.9.9 (числа, не строки)", up.is_newer("1.10.0", "1.9.9"))
 check("обнова: пустой тег — нет", not up.is_newer("", "1.4.0"))
 check("обнова: из исходников exe нет — не подменяем", up.exe_path() is None)
+
+from pathlib import Path
+from unittest.mock import patch
+from modup.api import Api
+
+with tempfile.TemporaryDirectory() as td:
+    root = Path(td)
+    config = root / "config.json"
+    config.write_text('{"allow_pre": true}', encoding="utf-8")
+    with patch.multiple(en, APP_DIR=td, CONFIG_PATH=str(config), GH_CACHE_PATH=str(root / "github-cache.json")):
+        app = Api()
+        check("язык: английский по умолчанию для конфига без выбора языка",
+              app.get_settings()["language"] == "en")
+        app.set_settings(language="en")
+        app = Api()
+        mod_dir = root / "fixture" / "mods"
+        mod_dir.mkdir(parents=True)
+        (mod_dir.parent / "servers.dat").touch()
+        check("язык: английский сохраняется между запусками", app.get_settings()["language"] == "en"
+              and app.get_settings()["allow_pre"])
+        check("язык: английские ошибки и параметры переноса", app.update_apply()["error"].startswith("Update not found")
+              and app._engine.settings_info(str(mod_dir))[0]["label"] == "Server list"
+              and app._engine._files_word(21) == "files")
+        app.set_settings(language="ru")
+        app = Api()
+        check("язык: сохранённый выбор русского учитывается", app.get_settings()["language"] == "ru"
+              and app.update_apply()["error"].startswith("Обновление не найдено"))
 
 print("\nВсе проверки пройдены." if not fails else f"\nПРОВАЛЕНО: {fails}")
 sys.exit(1 if fails else 0)

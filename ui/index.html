@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -189,10 +189,10 @@
       <div class="brand"><span class="logo">M</span>ModUp</div>
       <div class="folders" id="folders"></div>
       <div class="foot">
-        <button class="btn primary" type="button" id="btn-all" hidden>⇪ Обновить всё везде</button>
-        <button class="btn" type="button" id="btn-add">＋ Добавить папку</button>
-        <button class="btn ghost" type="button" id="btn-discover">🔍 Найти инстансы</button>
-        <button class="btn ghost" type="button" id="btn-settings">⚙ Настройки</button>
+        <button class="btn primary" type="button" id="btn-all" hidden></button>
+        <button class="btn" type="button" id="btn-add" data-ru="＋ Добавить папку">＋ Add folder</button>
+        <button class="btn ghost" type="button" id="btn-discover" data-ru="🔍 Найти инстансы">🔍 Find instances</button>
+        <button class="btn ghost" type="button" id="btn-settings" data-ru="⚙ Настройки">⚙ Settings</button>
       </div>
     </aside>
 
@@ -204,13 +204,25 @@
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
 
+<script src="language.js"></script>
 <script>
 (function () {
   "use strict";
   var COLORS = ["#6aa8ff","#4cc38a","#f0b44c","#c39bff","#f0706a","#5fd4d4","#e48ad6","#9fbf5a"];
   var LAUNCHERS = { prism: "Prism Launcher", multimc: "MultiMC", instance: "Инстансы", folder: "Папки" };
   var S = { folders: [], current: null, view: null, filter: "all", q: "", sel: {}, open: null, settings: {}, checked: false };
+  var language = "en";
 
+  function tr(text) { return language === "en" ? (window.modupEnglish[text] || text) : text; }
+  function initLanguage(lang) {
+    language = lang === "ru" ? "ru" : "en";
+    document.documentElement.lang = language;
+    if (language === "ru") {
+      document.querySelectorAll("button[data-ru]").forEach(function (button) {
+        button.textContent = button.dataset.ru;
+      });
+    }
+  }
   function api() { return window.pywebview.api; }
   function el(t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; }
   function color(s) { var h = 0; s = String(s || ""); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return COLORS[h % COLORS.length]; }
@@ -231,12 +243,12 @@
   var pollTimer = null;
   function busy(text) {
     var m = document.getElementById("modal"); m.innerHTML = ""; m.className = "modal";
-    var c = el("div", "content"); var b = el("div", "busy"); b.appendChild(el("div", "spinner")); var t = el("div", "", text || "Работаю…"); b.appendChild(t); c.appendChild(b);
+    var c = el("div", "content"); var b = el("div", "busy"); b.appendChild(el("div", "spinner")); var t = el("div", "", text || tr("Работаю…")); b.appendChild(t); c.appendChild(b);
     c.style.padding = "30px"; m.appendChild(c); document.getElementById("overlay").classList.add("show");
     pollTimer = setInterval(function () { api().progress().then(function (p) { if (p && p.text) t.textContent = p.text; }); }, 350);
   }
   function unbusy() { clearInterval(pollTimer); pollTimer = null; document.getElementById("overlay").classList.remove("show"); }
-  function run(text, promise) { busy(text); return promise.then(function (r) { unbusy(); return r; }, function (e) { unbusy(); errorBox("Что-то пошло не так", [{ title: "Ошибка", items: [String(e && e.message || e)], bad: true }]); throw { shown: true, error: e }; }); }
+  function run(text, promise) { busy(text); return promise.then(function (r) { unbusy(); return r; }, function (e) { unbusy(); errorBox(tr("Что-то пошло не так"), [{ title: tr("Ошибка"), items: [String(e && e.message || e)], bad: true }]); throw { shown: true, error: e }; }); }
 
   // Окно «была ошибка»: не пропадает само, как подсказка, — видно, что именно не вышло.
   // sections: [{title, items, bad}], opts: {ok: строка итога, report: путь к отчёту, folder: путь,
@@ -250,14 +262,14 @@
         var d = el("div", "errsec" + (sec.bad ? " bad" : "")); d.appendChild(el("h3", "", sec.title + " (" + sec.items.length + ")"));
         var ul = el("ul"); sec.items.forEach(function (x) { ul.appendChild(el("li", "", x)); }); d.appendChild(ul); c.appendChild(d);
       });
-      if (opts.report) c.appendChild(el("div", "hint", "Подробный отчёт: " + opts.report));
-      if (opts.report) { var r = el("button", "btn ghost", "Открыть отчёт"); r.onclick = function () { api().open_file(opts.report); }; f.appendChild(r); }
-      if (opts.folder) { var o = el("button", "btn ghost", "Открыть папку"); o.onclick = function () { api().open_folder(opts.folder); }; f.appendChild(o); }
+      if (opts.report) c.appendChild(el("div", "hint", tr("Подробный отчёт: ") + opts.report));
+      if (opts.report) { var r = el("button", "btn ghost", tr("Открыть отчёт")); r.onclick = function () { api().open_file(opts.report); }; f.appendChild(r); }
+      if (opts.folder) { var o = el("button", "btn ghost", tr("Открыть папку")); o.onclick = function () { api().open_folder(opts.folder); }; f.appendChild(o); }
       if (opts.action) {
-        var later = el("button", "btn ghost", "Закрыть"); later.onclick = closeModal; f.appendChild(later);
+        var later = el("button", "btn ghost", tr("Закрыть")); later.onclick = closeModal; f.appendChild(later);
         var act = el("button", "btn primary", opts.action.label); act.onclick = function () { closeModal(); opts.action.fn(); }; f.appendChild(act);
       } else {
-        var ok = el("button", "btn primary", "Понятно"); ok.onclick = closeModal; f.appendChild(ok);
+        var ok = el("button", "btn primary", tr("Понятно")); ok.onclick = closeModal; f.appendChild(ok);
       }
     }, true);
   }
@@ -271,7 +283,7 @@
     S.folders.forEach(function (f) { (groups[f.launcher] = groups[f.launcher] || []).push(f); });
     ["prism", "multimc", "instance", "folder"].forEach(function (g) {
       if (!groups[g]) return;
-      box.appendChild(el("h3", "", LAUNCHERS[g] || g));
+      box.appendChild(el("h3", "", tr(LAUNCHERS[g] || g)));
       groups[g].forEach(function (f) {
         var d = el("div", "folder" + (f.path === S.current ? " active" : "")); d.tabIndex = 0; d.title = f.path;
         d.appendChild(el("div", "name", f.name));
@@ -281,9 +293,9 @@
         else if (f.problems) b = el("span", "badge warn", "!");
         else b = el("span", "badge zero", "✓");
         d.appendChild(b);
-        d.appendChild(el("div", "meta", (f.game || "версия ?") + (f.mods != null ? " · " + f.mods + " модов" : "") + (f.exists ? "" : " · нет папки")));
-        var rm = el("button", "rm", "✕"); rm.type = "button"; rm.title = "Убрать из списка (сами моды не тронутся)";
-        rm.setAttribute("aria-label", "Убрать «" + f.name + "» из списка");
+        d.appendChild(el("div", "meta", (f.game || tr("версия ?")) + (f.mods != null ? " · " + f.mods + tr(" модов") : "") + (f.exists ? "" : tr(" · нет папки"))));
+        var rm = el("button", "rm", "✕"); rm.type = "button"; rm.title = tr("Убрать из списка (сами моды не тронутся)");
+        rm.setAttribute("aria-label", tr("Убрать «") + f.name + tr("» из списка"));
         rm.onclick = function (e) { e.stopPropagation(); removeFolder(f.path, f.name); };
         d.appendChild(rm);
         d.onclick = function () { select(f.path); };
@@ -311,7 +323,7 @@
       if (S.q && (r.name + " " + r.id + " " + r.filename).toLowerCase().indexOf(S.q) < 0) return false;
       if (S.filter === "up") return !!r.update;
       if (S.filter === "unk") return r.source === "unknown" || r.source === "ignored";
-      if (S.filter === "bad") return !!r.problem || r.status === "Ошибка проверки";
+      if (S.filter === "bad") return !!r.problem || r.check_failed;
       return true;
     });
   }
@@ -319,13 +331,13 @@
   function renderEmpty(main) {
     var e = el("div", "empty");
     if (!S.folders.length) {
-      e.appendChild(el("h2", "", "Добавь папку с модами"));
-      e.appendChild(el("div", "", "Выбери папку mods вручную или найди инстансы Prism / MultiMC — ModUp сверит моды с Modrinth и GitHub и покажет обновления."));
-      var r = el("div", "row2"); var a = el("button", "btn primary", "🔍 Найти инстансы"); a.onclick = discover; r.appendChild(a);
-      var b = el("button", "btn", "＋ Выбрать папку"); b.onclick = addFolder; r.appendChild(b); e.appendChild(r);
+      e.appendChild(el("h2", "", tr("Добавь папку с модами")));
+      e.appendChild(el("div", "", tr("Выбери папку mods вручную или найди инстансы Prism / MultiMC — ModUp сверит моды с Modrinth и GitHub и покажет обновления.")));
+      var r = el("div", "row2"); var a = el("button", "btn primary", tr("🔍 Найти инстансы")); a.onclick = discover; r.appendChild(a);
+      var b = el("button", "btn", tr("＋ Выбрать папку")); b.onclick = addFolder; r.appendChild(b); e.appendChild(r);
     } else {
-      e.appendChild(el("h2", "", "Выбери папку слева"));
-      var c = el("button", "btn primary", "↻ Проверить все папки"); c.onclick = function () { checkAll(); }; var r2 = el("div", "row2"); r2.appendChild(c); e.appendChild(r2);
+      e.appendChild(el("h2", "", tr("Выбери папку слева")));
+      var c = el("button", "btn primary", tr("↻ Проверить все папки")); c.onclick = function () { checkAll(); }; var r2 = el("div", "row2"); r2.appendChild(c); e.appendChild(r2);
     }
     main.appendChild(e);
   }
@@ -336,43 +348,43 @@
     var v = S.view;
     var tb = el("div", "toolbar");
     var t = el("div", "title", v.name);
-    t.appendChild(el("small", "", "Minecraft " + (v.game || "?") + " · " + (v.loader || "fabric") + (v.rows ? " · " + v.rows.length + " модов" : "") + (v.disabled ? " · выключено " + v.disabled : "")));
+    t.appendChild(el("small", "", "Minecraft " + (v.game || "?") + " · " + (v.loader || "fabric") + (v.rows ? " · " + v.rows.length + tr(" модов") : "") + (v.disabled ? tr(" · выключено ") + v.disabled : "")));
     tb.appendChild(t);
-    var search = el("input", "search"); search.placeholder = "Поиск мода…"; search.value = S.q;
+    var search = el("input", "search"); search.placeholder = tr("Поиск мода…"); search.value = S.q;
     search.oninput = function () { S.q = search.value.trim().toLowerCase(); renderRows(); };
     tb.appendChild(search);
-    var bc = el("button", "btn", "↻ Проверить"); bc.type = "button"; bc.onclick = function () { checkAll([S.current]); }; tb.appendChild(bc);
-    var br = el("button", "btn", "⤺ Откат"); br.type = "button"; br.disabled = !v.backups; br.title = v.backups ? "Вернуть последнее обновление" : "Бэкапов нет";
+    var bc = el("button", "btn", tr("↻ Проверить")); bc.type = "button"; bc.onclick = function () { checkAll([S.current]); }; tb.appendChild(bc);
+    var br = el("button", "btn", tr("⤺ Откат")); br.type = "button"; br.disabled = !v.backups; br.title = v.backups ? tr("Вернуть последнее обновление") : tr("Бэкапов нет");
     br.onclick = rollback; tb.appendChild(br);
-    var be = el("button", "btn", "⇩ Экспорт модов"); be.type = "button"; be.disabled = !v.rows; be.title = "Сохранить моды этой папки архивом — чтобы скинуть другу";
+    var be = el("button", "btn", tr("⇩ Экспорт модов")); be.type = "button"; be.disabled = !v.rows; be.title = tr("Сохранить моды этой папки архивом — чтобы скинуть другу");
     be.onclick = exportMods; tb.appendChild(be);
-    var bm = el("button", "btn", "⇢ На другую версию"); bm.type = "button"; bm.title = "Подобрать эти моды под другую версию Minecraft и скачать в отдельную папку";
+    var bm = el("button", "btn", tr("⇢ На другую версию")); bm.type = "button"; bm.title = tr("Подобрать эти моды под другую версию Minecraft и скачать в отдельную папку");
     bm.onclick = migrateStart; tb.appendChild(bm);
-    var ba = el("button", "btn primary", "Обновить выбранные"); ba.type = "button"; ba.id = "apply"; ba.onclick = applySelected; tb.appendChild(ba);
+    var ba = el("button", "btn primary", tr("Обновить выбранные")); ba.type = "button"; ba.id = "apply"; ba.onclick = applySelected; tb.appendChild(ba);
     main.appendChild(tb);
 
     if (!v.rows) {
-      var info = el("div", "banner info", "Эта папка ещё не проверялась — нажми «Проверить».");
+      var info = el("div", "banner info", tr("Эта папка ещё не проверялась — нажми «Проверить»."));
       main.appendChild(info); renderApply(); return;
     }
     var chips = el("div", "chips"); chips.id = "chips"; main.appendChild(chips);
-    if (v.errors && v.errors.length) main.appendChild(el("div", "banner err", "Не удалось проверить: " + v.errors.join("; ")));
+    if (v.errors && v.errors.length) main.appendChild(el("div", "banner err", tr("Не удалось проверить: ") + v.errors.join("; ")));
     if (!v.game) {
-      var gb = el("div", "banner info"); gb.appendChild(el("div", "", "Не понял, какая здесь версия Minecraft. Укажи её — иначе не смогу подобрать обновления."));
-      var gi = el("div", "inline"); var inp = el("input"); inp.placeholder = "например 26.2"; var save = el("button", "btn", "Сохранить");
+      var gb = el("div", "banner info"); gb.appendChild(el("div", "", tr("Не понял, какая здесь версия Minecraft. Укажи её — иначе не смогу подобрать обновления.")));
+      var gi = el("div", "inline"); var inp = el("input"); inp.placeholder = tr("например 26.2"); var save = el("button", "btn", tr("Сохранить"));
       save.onclick = function () { api().set_game_version(S.current, inp.value.trim()).then(function () { checkAll([S.current]); }); };
       gi.appendChild(inp); gi.appendChild(save); gb.appendChild(gi); main.appendChild(gb);
     }
     if (v.problems && v.problems.length) {
-      var pb = el("div", "banner warn"); pb.appendChild(el("div", "h", "⚠ В папке " + v.problems.length + " " + plural(v.problems.length, "проблема", "проблемы", "проблем")));
+      var pb = el("div", "banner warn"); pb.appendChild(el("div", "h", tr("⚠ В папке ") + v.problems.length + " " + plural(v.problems.length, tr("проблема"), tr("проблемы"), tr("проблем"))));
       var ul = el("ul"); v.problems.forEach(function (p) { ul.appendChild(el("li", "", p)); }); pb.appendChild(ul); main.appendChild(pb);
     }
     var wrap = el("div", "tablewrap"); var table = el("table");
     var thead = el("thead"); var hr = el("tr");
-    var th0 = el("th"); th0.style.width = "34px"; var all = el("input"); all.type = "checkbox"; all.id = "all"; all.setAttribute("aria-label", "Выбрать все обновления");
+    var th0 = el("th"); th0.style.width = "34px"; var all = el("input"); all.type = "checkbox"; all.id = "all"; all.setAttribute("aria-label", tr("Выбрать все обновления"));
     all.onclick = function () { (v.rows || []).forEach(function (r) { if (r.update) S.sel[r.key] = all.checked; }); renderRows(); renderApply(); };
     th0.appendChild(all); hr.appendChild(th0);
-    ["Мод", "Источник", "Версия и статус"].forEach(function (h) { hr.appendChild(el("th", "", h)); });
+    [tr("Мод"), tr("Источник"), tr("Версия и статус")].forEach(function (h) { hr.appendChild(el("th", "", h)); });
     thead.appendChild(hr); table.appendChild(thead);
     var tbody = el("tbody"); tbody.id = "rows"; table.appendChild(tbody); wrap.appendChild(table); main.appendChild(wrap);
     renderChips(); renderRows(); renderApply();
@@ -389,16 +401,22 @@
       .replace(/<[^>]+>/g, "")
       .replace(/\n{3,}/g, "\n\n").trim();
   }
-  function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + " МБ" : Math.max(1, Math.round(b / 1024)) + " КБ"; }
-  function plural(n, a, b, c) { var m = n % 10, h = n % 100; if (m === 1 && h !== 11) return a; if (m >= 2 && m <= 4 && (h < 12 || h > 14)) return b; return c; }
+  function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + tr(" МБ") : Math.max(1, Math.round(b / 1024)) + tr(" КБ"); }
+  function plural(n, one, few, many) {
+    if (language === "en") return n === 1 ? one : many;
+    var last = n % 10, lastTwo = n % 100;
+    if (last === 1 && lastTwo !== 11) return one;
+    if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return few;
+    return many;
+  }
 
   function renderChips() {
     var c = document.getElementById("chips"); if (!c) return; c.innerHTML = "";
     var rows = S.view.rows || [];
     var counts = { all: rows.length, up: rows.filter(function (r) { return r.update; }).length,
       unk: rows.filter(function (r) { return r.source === "unknown" || r.source === "ignored"; }).length,
-      bad: rows.filter(function (r) { return r.problem || r.status === "Ошибка проверки"; }).length };
-    [["all", "Все"], ["up", "Есть обновление"], ["unk", "Не найдены"], ["bad", "Проблемы"]].forEach(function (p) {
+      bad: rows.filter(function (r) { return r.problem || r.check_failed; }).length };
+    [["all", tr("Все")], ["up", tr("Есть обновление")], ["unk", tr("Не найдены")], ["bad", tr("Проблемы")]].forEach(function (p) {
       var b = el("button", "chip" + (S.filter === p[0] ? " on" : "")); b.type = "button"; b.textContent = p[1]; b.appendChild(el("b", "", String(counts[p[0]])));
       b.onclick = function () { S.filter = p[0]; renderChips(); renderRows(); }; c.appendChild(b);
     });
@@ -409,33 +427,33 @@
   function renderRows() {
     var tb = document.getElementById("rows"); if (!tb) return; tb.innerHTML = "";
     visible().forEach(function (r) {
-      var tr = el("tr", "row" + (S.open === r.key ? " sel" : "")); tr.tabIndex = 0;
+      var row = el("tr", "row" + (S.open === r.key ? " sel" : "")); row.tabIndex = 0;
       var td0 = el("td"); var cb = el("input"); cb.type = "checkbox"; cb.disabled = !r.update; cb.checked = !!S.sel[r.key];
-      cb.setAttribute("aria-label", "Обновить " + r.name);
+      cb.setAttribute("aria-label", tr("Обновить ") + r.name);
       cb.onclick = function (e) { e.stopPropagation(); S.sel[r.key] = cb.checked; renderApply(); };
-      td0.appendChild(cb); tr.appendChild(td0);
+      td0.appendChild(cb); row.appendChild(td0);
       var td1 = el("td"); var mc = el("div", "modcell"); mc.appendChild(ico(r));
       var t = el("div"); t.appendChild(el("div", "mname", r.name)); t.appendChild(el("div", "mid", r.id || r.filename)); mc.appendChild(t);
-      td1.appendChild(mc); tr.appendChild(td1);
-      var td2 = el("td"); td2.appendChild(el("span", "src " + r.source, SRC[r.source] || r.source)); tr.appendChild(td2);
+      td1.appendChild(mc); row.appendChild(td1);
+      var td2 = el("td"); td2.appendChild(el("span", "src " + r.source, tr(SRC[r.source] || r.source))); row.appendChild(td2);
       var td3 = el("td", "ver"); td3.appendChild(document.createTextNode(r.version || "?"));
       if (r.update) {
         td3.appendChild(el("span", "arrow", "→")); td3.appendChild(el("span", "new", r.update.version));
         if (r.update.type && r.update.type !== "release") td3.appendChild(el("span", "pre", r.update.type));
       }
-      var cls = r.update ? "up" : r.status === "Ошибка проверки" ? "err" : (r.problem || r.source === "unknown") ? "bad" : "";
+      var cls = r.update ? "up" : r.check_failed ? "err" : (r.problem || r.source === "unknown") ? "bad" : "";
       td3.appendChild(el("div", "status " + cls, r.problem || r.status));
-      tr.appendChild(td3);
-      tr.onclick = function () { S.open = r.key; renderRows(); renderDetail(); };
-      tr.onkeydown = function (e) { if (e.key === "Enter") { S.open = r.key; renderRows(); renderDetail(); } };
-      tb.appendChild(tr);
+      row.appendChild(td3);
+      row.onclick = function () { S.open = r.key; renderRows(); renderDetail(); };
+      row.onkeydown = function (e) { if (e.key === "Enter") { S.open = r.key; renderRows(); renderDetail(); } };
+      tb.appendChild(row);
     });
   }
 
   function selectedKeys() { return Object.keys(S.sel).filter(function (k) { return S.sel[k]; }); }
   function renderApply() {
     var b = document.getElementById("apply"); if (!b) return;
-    var n = selectedKeys().length; b.textContent = n ? "Обновить выбранные (" + n + ")" : "Обновить выбранные"; b.disabled = !n;
+    var n = selectedKeys().length; b.textContent = n ? tr("Обновить выбранные (") + n + ")" : tr("Обновить выбранные"); b.disabled = !n;
     var all = document.getElementById("all");
     if (all) { var ups = (S.view.rows || []).filter(function (r) { return r.update; }).length; all.checked = n > 0 && n === ups; all.disabled = !ups; }
   }
@@ -444,76 +462,76 @@
   function renderDetail() {
     var d = document.getElementById("detail"); d.innerHTML = "";
     var r = S.view && (S.view.rows || []).find(function (x) { return x.key === S.open; });
-    if (!r) { d.appendChild(el("div", "hint", "Выбери мод в списке — здесь будут подробности.")); return; }
+    if (!r) { d.appendChild(el("div", "hint", tr("Выбери мод в списке — здесь будут подробности."))); return; }
     var h = el("div", "head"); h.appendChild(ico(r, true));
     var t = el("div"); t.appendChild(el("h2", "", r.name)); t.appendChild(el("span", "src " + r.source, SRC[r.source] || r.source)); h.appendChild(t); d.appendChild(h);
     var kv = el("dl", "kv");
     function row(k, v) { if (!v) return; kv.appendChild(el("dt", "", k)); kv.appendChild(el("dd", "", v)); }
-    row("ID", r.id); row("Файл", r.filename); row("Сейчас", r.version || "?");
-    row("Новая", r.update ? r.update.version + (r.update.type !== "release" ? " (" + r.update.type + ")" : "") : "—");
-    if (r.where && r.where.length > 1) row("Где стоит", r.where.join(", "));
+    row("ID", r.id); row(tr("Файл"), r.filename); row(tr("Сейчас"), r.version || "?");
+    row(tr("Новая"), r.update ? r.update.version + (r.update.type !== "release" ? " (" + r.update.type + ")" : "") : "—");
+    if (r.where && r.where.length > 1) row(tr("Где стоит"), r.where.join(", "));
     if (r.repo) row("GitHub", r.repo);
     d.appendChild(kv);
     if (r.reason) d.appendChild(el("div", "card hint", r.reason));
     if (r.update && r.update.changelog) {
-      var c = el("div", "card"); c.appendChild(el("h4", "", "Что нового")); c.appendChild(el("div", "changelog", plainChangelog(r.update.changelog))); d.appendChild(c);
+      var c = el("div", "card"); c.appendChild(el("h4", "", tr("Что нового"))); c.appendChild(el("div", "changelog", plainChangelog(r.update.changelog))); d.appendChild(c);
     }
     if (r.source === "unknown" || r.source === "github") {
-      var c2 = el("div", "card"); c2.appendChild(el("h4", "", r.source === "unknown" ? "Источник не найден" : "Другой GitHub"));
-      c2.appendChild(el("div", "", r.source === "unknown" ? "Вставь ссылку на GitHub мода — запомню и буду проверять там." : "Если обновления лежат в другом репозитории — укажи его."));
-      var g = el("div", "inline"); var inp = el("input"); inp.placeholder = "https://github.com/автор/мод"; if (r.repo) inp.value = "https://github.com/" + r.repo;
-      var save = el("button", "btn", "Сохранить");
+      var c2 = el("div", "card"); c2.appendChild(el("h4", "", r.source === "unknown" ? tr("Источник не найден") : tr("Другой GitHub")));
+      c2.appendChild(el("div", "", r.source === "unknown" ? tr("Вставь ссылку на GitHub мода — запомню и буду проверять там.") : tr("Если обновления лежат в другом репозитории — укажи его.")));
+      var g = el("div", "inline"); var inp = el("input"); inp.placeholder = tr("https://github.com/автор/мод"); if (r.repo) inp.value = "https://github.com/" + r.repo;
+      var save = el("button", "btn", tr("Сохранить"));
       save.onclick = function () {
-        api().set_github(r.id, inp.value).then(function (res) { if (!res.ok) return toast(res.error, true); toast("Запомнил: " + res.repo + ". Проверяю…"); checkAll([S.current]); });
+        api().set_github(r.id, inp.value).then(function (res) { if (!res.ok) return toast(res.error, true); toast(tr("Запомнил: ") + res.repo + tr(". Проверяю…")); checkAll([S.current]); });
       };
       g.appendChild(inp); g.appendChild(save); c2.appendChild(g); d.appendChild(c2);
     }
     var acts = el("div"); acts.style.display = "grid"; acts.style.gap = "6px";
     if (r.update) {
-      var one = el("button", "btn primary", "Обновить только его"); one.onclick = function () { doApply([r.key]); }; acts.appendChild(one);
+      var one = el("button", "btn primary", tr("Обновить только его")); one.onclick = function () { doApply([r.key]); }; acts.appendChild(one);
       if (r.where && r.where.length > 1) {
-        var every = el("button", "btn", "Обновить во всех папках…"); every.disabled = true; acts.appendChild(every);
+        var every = el("button", "btn", tr("Обновить во всех папках…")); every.disabled = true; acts.appendChild(every);
         api().plan_counts(r.group).then(function (pc) {
           if (pc.folders > 1) {
-            every.textContent = "Обновить во всех папках (" + pc.folders + ")"; every.disabled = false;
+            every.textContent = tr("Обновить во всех папках (") + pc.folders + ")"; every.disabled = false;
             every.onclick = function () {
-              if (!confirm("Обновить «" + r.name + "» до " + r.update.version + " в " + pc.folders + " " + plural(pc.folders, "папке", "папках", "папках") + "?")) return;
+              if (!confirm(tr("Обновить «") + r.name + tr("» до ") + r.update.version + tr(" в ") + pc.folders + " " + plural(pc.folders, tr("папке"), tr("папках"), tr("папках")) + "?")) return;
               applyMany(api().apply_group(r.group));
             };
           } else every.remove();
         });
       }
-      var sk = el("button", "btn ghost", "Пропустить версию " + r.update.version);
-      sk.onclick = function () { api().skip_version(r.group, r.update.version).then(function () { toast("Версия " + r.update.version + " пропущена"); refreshView(); }); };
+      var sk = el("button", "btn ghost", tr("Пропустить версию ") + r.update.version);
+      sk.onclick = function () { api().skip_version(r.group, r.update.version).then(function () { toast(tr("Версия ") + r.update.version + tr(" пропущена")); refreshView(); }); };
       acts.appendChild(sk);
     }
     if (r.id) {
-      var ig = el("button", "btn ghost" + (r.source === "ignored" ? "" : " danger"), r.source === "ignored" ? "Снова проверять этот мод" : "Больше не проверять");
+      var ig = el("button", "btn ghost" + (r.source === "ignored" ? "" : " danger"), r.source === "ignored" ? tr("Снова проверять этот мод") : tr("Больше не проверять"));
       ig.onclick = function () { api().ignore(r.id, r.source !== "ignored").then(function () { checkAll([S.current]); }); };
       acts.appendChild(ig);
     }
     var page = (r.update && r.update.page) || r.page;
-    if (page) { var op = el("button", "btn ghost", "Открыть страницу мода"); op.onclick = function () { api().open_url(page); }; acts.appendChild(op); }
+    if (page) { var op = el("button", "btn ghost", tr("Открыть страницу мода")); op.onclick = function () { api().open_url(page); }; acts.appendChild(op); }
     d.appendChild(acts);
   }
 
   function renderStatus() {
     var s = document.getElementById("statusbar"); s.innerHTML = "";
     var v = S.view;
-    var a = el("span"); a.appendChild(el("span", "dot")); a.appendChild(document.createTextNode(v && v.checked_at ? "Проверено " + v.checked_at + " · Modrinth + GitHub" : "Ещё не проверялось"));
+    var a = el("span"); a.appendChild(el("span", "dot")); a.appendChild(document.createTextNode(v && v.checked_at ? tr("Проверено ") + v.checked_at + " · Modrinth + GitHub" : tr("Ещё не проверялось")));
     s.appendChild(a);
-    if (v && v.running) s.appendChild(el("span", "warn", "● Игра с этой папкой запущена — обновление применится после перезапуска"));
+    if (v && v.running) s.appendChild(el("span", "warn", tr("● Игра с этой папкой запущена — обновление применится после перезапуска")));
     if (v) {
-      var b = el("a", "", "Бэкапы: " + (v.backups || 0)); b.title = v.backup_dir; b.style.marginLeft = "auto";
+      var b = el("a", "", tr("Бэкапы: ") + (v.backups || 0)); b.title = v.backup_dir; b.style.marginLeft = "auto";
       b.onclick = function () { api().open_folder(v.backup_dir); }; s.appendChild(b);
-      var f = el("a", "", "Открыть папку"); f.onclick = function () { api().open_folder(v.path); }; s.appendChild(f);
-      var rm = el("a", "", "Убрать из списка"); rm.onclick = function () { removeFolder(v.path, v.name); }; s.appendChild(rm);
+      var f = el("a", "", tr("Открыть папку")); f.onclick = function () { api().open_folder(v.path); }; s.appendChild(f);
+      var rm = el("a", "", tr("Убрать из списка")); rm.onclick = function () { removeFolder(v.path, v.name); }; s.appendChild(rm);
     }
   }
 
   // ── действия ──
   function removeFolder(path, name) {
-    if (!confirm("Убрать «" + name + "» из списка? Сами моды и папка на диске не тронутся.")) return;
+    if (!confirm(tr("Убрать «") + name + tr("» из списка? Сами моды и папка на диске не тронутся."))) return;
     api().remove_folder(path).then(function (fs) {
       S.folders = fs;
       if (S.current === path) { S.current = null; S.view = null; }
@@ -524,10 +542,10 @@
   function refreshView() { if (S.current) select(S.current); }
 
   function checkAll(paths) {
-    return run("Проверяю…", api().check(paths || null)).then(function (res) {
-      if (!res.ok) return errorBox("Проверка не удалась", [{ title: "Ошибка", items: [res.error || "неизвестная ошибка"], bad: true }]);
+    return run(tr("Проверяю…"), api().check(paths || null)).then(function (res) {
+      if (!res.ok) return errorBox(tr("Проверка не удалась"), [{ title: tr("Ошибка"), items: [res.error || tr("неизвестная ошибка")], bad: true }]);
       S.folders = res.folders; renderFolders();
-      if (res.errors && res.errors.length) errorBox("Не всё удалось проверить", [{ title: "Ошибки", items: res.errors, bad: true }]);
+      if (res.errors && res.errors.length) errorBox(tr("Не всё удалось проверить"), [{ title: tr("Ошибки"), items: res.errors, bad: true }]);
       if (S.current) select(S.current);
       else {
         var f = S.folders.find(function (x) { return x.updates; }) || S.folders[0];
@@ -537,12 +555,12 @@
   }
 
   function doApply(keys) {
-    run("Обновляю…", api().apply(S.current, keys)).then(function (res) {
-      if (!res.ok && res.error) return errorBox("Обновление не удалось", [{ title: "Ошибка", items: [res.error], bad: true }]);
-      var msg = (res.done && res.done.length ? "Обновлено:\n" + res.done.join("\n") : "") +
-        (res.running ? "\n\nИгра запущена — новые версии подхватятся после перезапуска." : "");
-      if (res.failed && res.failed.length) errorBox("Обновилось не всё", [{ title: "Не вышло", items: res.failed, bad: true }, { title: "Обновлено", items: res.done || [] }],
-        res.failed_keys && res.failed_keys.length ? { action: { label: retryLabel(res.failed_keys.length, "Повторить не вышедшие"), fn: function () { doApply(res.failed_keys); } } } : {});
+    run(tr("Обновляю…"), api().apply(S.current, keys)).then(function (res) {
+      if (!res.ok && res.error) return errorBox(tr("Обновление не удалось"), [{ title: tr("Ошибка"), items: [res.error], bad: true }]);
+      var msg = (res.done && res.done.length ? tr("Обновлено:\n") + res.done.join("\n") : "") +
+        (res.running ? tr("\n\nИгра запущена — новые версии подхватятся после перезапуска.") : "");
+      if (res.failed && res.failed.length) errorBox(tr("Обновилось не всё"), [{ title: tr("Не вышло"), items: res.failed, bad: true }, { title: tr("Обновлено"), items: res.done || [] }],
+        res.failed_keys && res.failed_keys.length ? { action: { label: retryLabel(res.failed_keys.length, tr("Повторить не вышедшие")), fn: function () { doApply(res.failed_keys); } } } : {});
       else toast(msg.trim());
       refreshFolders(); refreshView();
     });
@@ -550,17 +568,17 @@
   function applySelected() { var k = selectedKeys(); if (k.length) doApply(k); }
 
   function applyMany(promise) {
-    run("Обновляю…", promise).then(function (res) {
-      if (!res.ok && res.error) return errorBox("Обновление не удалось", [{ title: "Ошибка", items: [res.error], bad: true }]);
+    run(tr("Обновляю…"), promise).then(function (res) {
+      if (!res.ok && res.error) return errorBox(tr("Обновление не удалось"), [{ title: tr("Ошибка"), items: [res.error], bad: true }]);
       if (res.failed && res.failed.length) {
         var plan = res.retry || {}, n = Object.keys(plan).reduce(function (a, k) { return a + plan[k].length; }, 0);
-        errorBox("Обновилось не всё", [{ title: "Не вышло", items: res.failed, bad: true }, { title: "Обновлено", items: res.done || [] }],
-          n ? { action: { label: retryLabel(n, "Повторить не вышедшие"), fn: function () { applyMany(api().apply_plan(plan)); } } } : {});
+        errorBox(tr("Обновилось не всё"), [{ title: tr("Не вышло"), items: res.failed, bad: true }, { title: tr("Обновлено"), items: res.done || [] }],
+          n ? { action: { label: retryLabel(n, tr("Повторить не вышедшие")), fn: function () { applyMany(api().apply_plan(plan)); } } } : {});
         refreshFolders(); refreshView(); return;
       }
-      var msg = (res.done && res.done.length ? "Обновлено: " + res.done.length + "\n" + res.done.slice(0, 12).join("\n") + (res.done.length > 12 ? "\n…" : "") : "") +
-        (res.failed && res.failed.length ? "\n\nНе вышло:\n" + res.failed.join("\n") : "") +
-        (res.running ? "\n\nГде игра запущена — новые версии подхватятся после перезапуска." : "");
+      var msg = (res.done && res.done.length ? tr("Обновлено: ") + res.done.length + "\n" + res.done.slice(0, 12).join("\n") + (res.done.length > 12 ? "\n…" : "") : "") +
+        (res.failed && res.failed.length ? tr("\n\nНе вышло:\n") + res.failed.join("\n") : "") +
+        (res.running ? tr("\n\nГде игра запущена — новые версии подхватятся после перезапуска.") : "");
       toast(msg.trim(), res.failed && res.failed.length);
       refreshFolders(); refreshView();
     });
@@ -571,18 +589,18 @@
     var n = S.folders.filter(function (f) { return f.updates; }).length;
     var b = document.getElementById("btn-all");
     b.hidden = !total;
-    b.textContent = "⇪ Обновить всё везде (" + total + ")";
+    b.textContent = tr("⇪ Обновить всё везде (") + total + ")";
     b.onclick = function () {
-      if (!confirm("Обновить все " + total + " " + plural(total, "мод", "мода", "модов") + " в " + n + " " + plural(n, "папке", "папках", "папках") + "? Старые версии уйдут в бэкап каждой папки.")) return;
+      if (!confirm(tr("Обновить все ") + total + " " + plural(total, tr("мод"), tr("мода"), tr("модов")) + tr(" в ") + n + " " + plural(n, tr("папке"), tr("папках"), tr("папках")) + tr("? Старые версии уйдут в бэкап каждой папки."))) return;
       applyMany(api().apply_all());
     };
   }
 
   function rollback() {
-    if (!confirm("Вернуть последнее обновление этой папки? Новые версии уберутся, старые вернутся из бэкапа.")) return;
-    run("Откатываю…", api().rollback(S.current)).then(function (res) {
+    if (!confirm(tr("Вернуть последнее обновление этой папки? Новые версии уберутся, старые вернутся из бэкапа."))) return;
+    run(tr("Откатываю…"), api().rollback(S.current)).then(function (res) {
       if (!res.ok) return toast(res.error, true);
-      toast("Вернул " + res.restored.length + " " + plural(res.restored.length, "мод", "мода", "модов") + " (обновление от " + res.at + ")");
+      toast(tr("Вернул ") + res.restored.length + " " + plural(res.restored.length, tr("мод"), tr("мода"), tr("модов")) + tr(" (обновление от ") + res.at + ")");
       refreshFolders(); refreshView();
     });
   }
@@ -603,26 +621,26 @@
   function closeModal() { document.getElementById("overlay").classList.remove("show"); }
 
   function discover() {
-    run("Ищу инстансы Prism и MultiMC…", api().discover()).then(function (list) {
-      modal("Найденные инстансы", function (c, f) {
-        if (!list.length) { c.appendChild(el("div", "hint", "Не нашёл Prism или MultiMC. Добавь папку mods вручную.")); return; }
+    run(tr("Ищу инстансы Prism и MultiMC…"), api().discover()).then(function (list) {
+      modal(tr("Найденные инстансы"), function (c, f) {
+        if (!list.length) { c.appendChild(el("div", "hint", tr("Не нашёл Prism или MultiMC. Добавь папку mods вручную."))); return; }
         var boxes = [];
         var groups = {};
         list.forEach(function (i) { (groups[i.launcher] = groups[i.launcher] || []).push(i); });
         Object.keys(groups).forEach(function (g) {
-          var gh = el("h3", "", LAUNCHERS[g] || g); var mine = [];
-          var tg = el("button", "btn ghost small", "снять все"); tg.type = "button";
-          tg.onclick = function () { var on = tg.textContent === "выбрать все"; mine.forEach(function (b) { if (!b.disabled) b.checked = on; }); tg.textContent = on ? "снять все" : "выбрать все"; };
+          var gh = el("h3", "", tr(LAUNCHERS[g] || g)); var mine = [];
+          var tg = el("button", "btn ghost small", tr("снять все")); tg.type = "button";
+          tg.onclick = function () { var on = tg.textContent === tr("выбрать все"); mine.forEach(function (b) { if (!b.disabled) b.checked = on; }); tg.textContent = on ? tr("снять все") : tr("выбрать все"); };
           gh.appendChild(tg); c.appendChild(gh);
           groups[g].forEach(function (i) {
             var p = el("label", "pick"); var cb = el("input"); cb.type = "checkbox"; cb.checked = !i.added; cb.disabled = i.added;
             boxes.push([cb, i]); mine.push(cb); p.appendChild(cb); p.appendChild(el("span", "", i.name));
-            p.appendChild(el("span", "m", (i.game || "?") + (i.loader ? " · " + i.loader : "") + (i.added ? " · уже добавлен" : "")));
+            p.appendChild(el("span", "m", (i.game || "?") + (i.loader ? " · " + i.loader : "") + (i.added ? tr(" · уже добавлен") : "")));
             c.appendChild(p);
           });
         });
-        var cancel = el("button", "btn ghost", "Отмена"); cancel.onclick = closeModal; f.appendChild(cancel);
-        var ok = el("button", "btn primary", "Добавить и проверить");
+        var cancel = el("button", "btn ghost", tr("Отмена")); cancel.onclick = closeModal; f.appendChild(cancel);
+        var ok = el("button", "btn primary", tr("Добавить и проверить"));
         ok.onclick = function () {
           var paths = boxes.filter(function (b) { return b[0].checked && !b[0].disabled; }).map(function (b) { return b[1].path; });
           closeModal(); if (!paths.length) return;
@@ -639,27 +657,27 @@
 
   function migrateStart() {
     var v = S.view;
-    run("Загружаю список версий Minecraft…", api().migrate_targets()).then(function (t) {
-      modal("Перенос на другую версию — " + v.name, function (c, f) {
-        c.appendChild(el("div", "hint", "Сейчас: Minecraft " + (v.game || "?") + " · " + (v.loader || "fabric") +
-          ". Подберу каждый мод под новую версию (Modrinth и GitHub) и скачаю в отдельную папку — эта папка не изменится."));
-        var fld = el("div", "field"); fld.appendChild(el("label", "", "Версия Minecraft, на которую переходишь"));
+    run(tr("Загружаю список версий Minecraft…"), api().migrate_targets()).then(function (t) {
+      modal(tr("Перенос на другую версию — ") + v.name, function (c, f) {
+        c.appendChild(el("div", "hint", tr("Сейчас: Minecraft ") + (v.game || "?") + " · " + (v.loader || "fabric") +
+          tr(". Подберу каждый мод под новую версию (Modrinth и GitHub) и скачаю в отдельную папку — эта папка не изменится.")));
+        var fld = el("div", "field"); fld.appendChild(el("label", "", tr("Версия Minecraft, на которую переходишь")));
         var row = el("div", "inline"); row.style.marginTop = "0";
-        var inp = el("input"); inp.setAttribute("list", "mg-versions"); inp.placeholder = "например 26.2";
+        var inp = el("input"); inp.setAttribute("list", "mg-versions"); inp.placeholder = tr("например 26.2");
         var dl = el("datalist"); dl.id = "mg-versions";
         (t.versions || []).forEach(function (x) { var o = el("option"); o.value = x; dl.appendChild(o); });
         var vs = t.versions || [];
         var idx = vs.indexOf(v.game);
         inp.value = idx > 0 ? vs[idx - 1] : (vs[0] && vs[0] !== v.game ? vs[0] : "");
         row.appendChild(inp); fld.appendChild(row); fld.appendChild(dl); c.appendChild(fld);
-        if (!t.ok) c.appendChild(el("div", "hint", "Список версий не загрузился (" + t.error + ") — впиши версию вручную."));
-        var cancel = el("button", "btn ghost", "Отмена"); cancel.onclick = closeModal; f.appendChild(cancel);
-        var ok = el("button", "btn primary", "Подобрать моды");
+        if (!t.ok) c.appendChild(el("div", "hint", tr("Список версий не загрузился (") + t.error + tr(") — впиши версию вручную.")));
+        var cancel = el("button", "btn ghost", tr("Отмена")); cancel.onclick = closeModal; f.appendChild(cancel);
+        var ok = el("button", "btn primary", tr("Подобрать моды"));
         ok.onclick = function () {
-          var target = inp.value.trim(); if (!target) return toast("Укажи версию", true);
-          if (target === v.game) return toast("Это текущая версия папки", true);
-          run("Подбираю моды под " + target + "…", api().migrate_plan(S.current, target)).then(function (plan) {
-            if (!plan.ok) return toast(plan.error || "Не получилось", true);
+          var target = inp.value.trim(); if (!target) return toast(tr("Укажи версию"), true);
+          if (target === v.game) return toast(tr("Это текущая версия папки"), true);
+          run(tr("Подбираю моды под ") + target + "…", api().migrate_plan(S.current, target)).then(function (plan) {
+            if (!plan.ok) return toast(plan.error || tr("Не получилось"), true);
             migratePlan(plan);
           });
         };
@@ -672,24 +690,24 @@
 
   function migratePlan(plan) {
     var dest = null;   // выбрать явно: среди инстансов этой версии могут быть чужие сборки
-    modal("Под Minecraft " + plan.target + " — " + plan.name, function (c, f) {
+    modal(tr("Под Minecraft ") + plan.target + " — " + plan.name, function (c, f) {
       var cnt = {};
       plan.rows.forEach(function (r) { cnt[r.status] = (cnt[r.status] || 0) + 1; });
       var sum = el("div", "mg-sum");
       ["ready", "beta", "same", "manual", "missing", "error", "skip"].forEach(function (k) {
-        if (cnt[k]) { var sp = el("span", "", MG_LABEL[k] + ": " + cnt[k]); sum.appendChild(sp); }
+        if (cnt[k]) { var sp = el("span", "", tr(MG_LABEL[k]) + ": " + cnt[k]); sum.appendChild(sp); }
       });
       c.appendChild(sum);
 
       var boxes = [];
-      var gh = el("h3", "", "Моды (" + plan.rows.length + ")"); c.appendChild(gh);
+      var gh = el("h3", "", tr("Моды (") + plan.rows.length + ")"); c.appendChild(gh);
       plan.rows.forEach(function (r) {
         var line = el("label", "mg-row");
         var cb = el("input"); cb.type = "checkbox"; cb.checked = !!r.sel;
         cb.disabled = !(r.to || r.status === "same"); cb.onchange = upd;
         boxes.push([cb, r]);
         var nm = el("span", "nm"); nm.textContent = (r.dep ? "＋ " : "") + r.name;
-        nm.appendChild(el("span", "st " + r.status, MG_LABEL[r.status] || r.status));
+        nm.appendChild(el("span", "st " + r.status, tr(MG_LABEL[r.status] || r.status)));
         var vv = el("span", "vv");
         vv.textContent = r.to ? (r.version ? r.version + " → " : "") + r.to.version : (r.version || "");
         line.appendChild(cb); line.appendChild(nm); line.appendChild(vv);
@@ -699,30 +717,30 @@
 
       var extraBoxes = [];
       if (plan.extras && plan.extras.length) {
-        c.appendChild(el("h3", "", "Перенести из старой папки игры"));
+        c.appendChild(el("h3", "", tr("Перенести из старой папки игры")));
         plan.extras.forEach(function (x) {
           var l = el("label", "pick"); var cb = el("input"); cb.type = "checkbox"; cb.checked = true;
           extraBoxes.push([cb, x]); l.appendChild(cb); l.appendChild(el("span", "", x.label));
-          l.appendChild(el("span", "m", x.files + " " + plural(x.files, "файл", "файла", "файлов") + " · " + fmtSize(x.size)));
+          l.appendChild(el("span", "m", x.files + " " + plural(x.files, tr("файл"), tr("файла"), tr("файлов")) + " · " + fmtSize(x.size)));
           c.appendChild(l);
         });
-        c.appendChild(el("div", "hint", "Что в новой папке уже есть и отличается — уберу в бэкап, «Откат» вернёт как было."));
+        c.appendChild(el("div", "hint", tr("Что в новой папке уже есть и отличается — уберу в бэкап, «Откат» вернёт как было.")));
       }
 
-      c.appendChild(el("h3", "", "Куда скачать"));
+      c.appendChild(el("h3", "", tr("Куда скачать")));
       var box = el("div", "dest"); c.appendChild(box);
       function renderDest() {
         box.innerHTML = "";
         if (plan.suggest.length) {
           var sel = el("select");
-          var none = el("option"); none.value = ""; none.textContent = "— выбери инстанс " + plan.target + " —"; none.disabled = true;
+          var none = el("option"); none.value = ""; none.textContent = tr("— выбери инстанс ") + plan.target + " —"; none.disabled = true;
           if (!dest) none.selected = true; sel.appendChild(none);
           plan.suggest.forEach(function (s0, i) {
             var o = el("option"); o.value = String(i);
-            o.textContent = s0.name + " (" + (LAUNCHERS[s0.launcher] || s0.launcher) + ", модов: " + s0.jars + ")";
+            o.textContent = s0.name + " (" + (tr(LAUNCHERS[s0.launcher] || s0.launcher)) + tr(", модов: ") + s0.jars + ")";
             if (dest && dest.path === s0.path) o.selected = true; sel.appendChild(o);
           });
-          var other = el("option"); other.value = "other"; other.textContent = "Другая папка…";
+          var other = el("option"); other.value = "other"; other.textContent = tr("Другая папка…");
           if (dest && !plan.suggest.some(function (s0) { return s0.path === dest.path; })) other.selected = true;
           sel.appendChild(other);
           sel.onchange = function () {
@@ -731,28 +749,28 @@
           };
           box.appendChild(sel);
         } else {
-          box.appendChild(el("div", "hint", "Не нашёл инстанс Prism/MultiMC с Minecraft " + plan.target + " и " + plan.loader +
-            ". Создай его в лаунчере (или выбери любую пустую папку)."));
+          box.appendChild(el("div", "hint", tr("Не нашёл инстанс Prism/MultiMC с Minecraft ") + plan.target + tr(" и ") + plan.loader +
+            tr(". Создай его в лаунчере (или выбери любую пустую папку).")));
         }
         var line = el("div", "inline"); line.style.marginTop = "0";
-        var pth = el("div", "path", dest ? dest.path : "папка не выбрана"); pth.style.flex = "1";
-        var pb = el("button", "btn small", "Выбрать папку…"); pb.type = "button"; pb.onclick = pick;
+        var pth = el("div", "path", dest ? dest.path : tr("папка не выбрана")); pth.style.flex = "1";
+        var pb = el("button", "btn small", tr("Выбрать папку…")); pb.type = "button"; pb.onclick = pick;
         line.appendChild(pth); line.appendChild(pb); box.appendChild(line);
-        if (dest && !dest.exists) box.appendChild(el("div", "hint", "Папки mods там нет — создам её: " + dest.path));
-        else if (dest && dest.picked && dest.picked !== dest.path) box.appendChild(el("div", "hint", "Моды лягут в " + dest.path));
-        if (dest && dest.jars) box.appendChild(el("div", "hint", "⚠ Там уже " + dest.jars + " " + plural(dest.jars, "мод", "мода", "модов") +
-          " — уберу их в бэкап (modup-backup рядом с папкой), «Откат» вернёт как было. Уже скачанные нужные файлы оставлю — заново качать не буду."));
+        if (dest && !dest.exists) box.appendChild(el("div", "hint", tr("Папки mods там нет — создам её: ") + dest.path));
+        else if (dest && dest.picked && dest.picked !== dest.path) box.appendChild(el("div", "hint", tr("Моды лягут в ") + dest.path));
+        if (dest && dest.jars) box.appendChild(el("div", "hint", tr("⚠ Там уже ") + dest.jars + " " + plural(dest.jars, tr("мод"), tr("мода"), tr("модов")) +
+          tr(" — уберу их в бэкап (modup-backup рядом с папкой), «Откат» вернёт как было. Уже скачанные нужные файлы оставлю — заново качать не буду.")));
       }
       function pick() {
         api().pick_dest().then(function (d) { if (d && d.path) dest = d; renderDest(); upd(); });
       }
       renderDest();
 
-      var cancel = el("button", "btn ghost", "Назад"); cancel.onclick = migrateStart; f.appendChild(cancel);
+      var cancel = el("button", "btn ghost", tr("Назад")); cancel.onclick = migrateStart; f.appendChild(cancel);
       var ok = el("button", "btn primary", ""); f.appendChild(ok);
       function upd() {
         var n = boxes.filter(function (b) { return b[0].checked; }).length;
-        ok.textContent = "Скачать " + n + " " + plural(n, "мод", "мода", "модов");
+        ok.textContent = tr("Скачать ") + n + " " + plural(n, tr("мод"), tr("мода"), tr("модов"));
         ok.disabled = !n || !dest;
       }
       upd();
@@ -766,26 +784,26 @@
 
   // Скачать моды переноса и показать итог. retry — «Докачать»: только не скачавшиеся, остальное в папке не трогается.
   function migrateRun(plan, destPath, keys, extras, retry) {
-    run((retry ? "Докачиваю моды под " : "Скачиваю моды под ") + plan.target + "…", api().migrate_apply(destPath, keys, extras, retry)).then(function (res) {
-      var again = res.failed_keys && res.failed_keys.length ? { label: retryLabel(res.failed_keys.length, "Докачать не скачавшиеся"),
+    run((retry ? tr("Докачиваю моды под ") : tr("Скачиваю моды под ")) + plan.target + "…", api().migrate_apply(destPath, keys, extras, retry)).then(function (res) {
+      var again = res.failed_keys && res.failed_keys.length ? { label: retryLabel(res.failed_keys.length, tr("Докачать не скачавшиеся")),
         fn: function () { migrateRun(plan, res.dest || destPath, res.failed_keys, [], true); } } : null;
-      if (!res.ok) return errorBox(retry ? "Докачать не вышло" : "Перенос не удался",
-        [{ title: res.error ? "Ошибка" : "Не скачались", items: res.error ? [res.error] : (res.failed || []), bad: true }],
+      if (!res.ok) return errorBox(retry ? tr("Докачать не вышло") : tr("Перенос не удался"),
+        [{ title: res.error ? tr("Ошибка") : tr("Не скачались"), items: res.error ? [res.error] : (res.failed || []), bad: true }],
         { report: res.report, folder: res.dest, action: again });
       if (res.folders) { S.folders = res.folders; renderFolders(); }
       var got = res.done.length - (res.kept || 0);
-      var msg = (retry ? "Докачано: " : "Готово: ") + got + " " + plural(got, "мод", "мода", "модов") + " в " + res.dest;
-      if (res.kept) msg += "\nУже были скачаны раньше: " + res.kept;
-      if (res.moved) msg += "\nСтарые моды папки (" + res.moved + ") — в бэкапе";
-      if (res.settings && res.settings.length) msg += "\nПеренесено: " + res.settings.join("; ");
+      var msg = (retry ? tr("Докачано: ") : tr("Готово: ")) + got + " " + plural(got, tr("мод"), tr("мода"), tr("модов")) + tr(" в ") + res.dest;
+      if (res.kept) msg += tr("\nУже были скачаны раньше: ") + res.kept;
+      if (res.moved) msg += tr("\nСтарые моды папки (") + res.moved + tr(") — в бэкапе");
+      if (res.settings && res.settings.length) msg += tr("\nПеренесено: ") + res.settings.join("; ");
       if (res.failed.length || res.left.length) {
-        errorBox(retry ? "Докачалось не всё" : "Перенос прошёл не полностью", [
-          { title: "Не скачались", items: res.failed, bad: true },
-          { title: "Нет сборки под " + plan.target + " — найди и поставь сам", items: res.left, bad: true },
-          { title: "Перенесено из настроек", items: res.settings || [] }],
-          { ok: msg.split("\n")[0] + (res.kept ? " (ещё " + res.kept + " уже были)" : ""), report: res.report, folder: res.dest, action: again });
+        errorBox(retry ? tr("Докачалось не всё") : tr("Перенос прошёл не полностью"), [
+          { title: tr("Не скачались"), items: res.failed, bad: true },
+          { title: tr("Нет сборки под ") + plan.target + tr(" — найди и поставь сам"), items: res.left, bad: true },
+          { title: tr("Перенесено из настроек"), items: res.settings || [] }],
+          { ok: msg.split("\n")[0] + (res.kept ? tr(" (ещё ") + res.kept + tr(" уже были)") : ""), report: res.report, folder: res.dest, action: again });
       } else {
-        if (res.report) msg += "\nОтчёт: " + res.report;
+        if (res.report) msg += tr("\nОтчёт: ") + res.report;
         toast(msg);
       }
       select(res.dest);
@@ -795,12 +813,12 @@
   // ── экспорт модов ──
   function exportMods() {
     api().export_info(S.current).then(function (info) {
-      modal("Экспорт модов — " + info.name, function (c, f) {
-        c.appendChild(el("div", "hint", "Только моды, без настроек и остального из папки игры. Minecraft " + (info.game || "?") + " · " + info.loader + (info.loader_version ? " " + info.loader_version : "")));
+      modal(tr("Экспорт модов — ") + info.name, function (c, f) {
+        c.appendChild(el("div", "hint", tr("Только моды, без настроек и остального из папки игры. Minecraft ") + (info.game || "?") + " · " + info.loader + (info.loader_version ? " " + info.loader_version : "")));
         var fmt = "zip";
         var fwrap = el("div"); fwrap.style.display = "grid"; fwrap.style.gap = "4px";
-        [["zip", "Архив модов (.zip)", "просто jar-файлы — распаковать в папку mods"],
-         ["mrpack", "Для лаунчера (.mrpack)", "Prism / Modrinth App сами создадут инстанс с этими модами; моды с Modrinth — ссылками, файл маленький"]].forEach(function (o) {
+        [["zip", tr("Архив модов (.zip)"), tr("просто jar-файлы — распаковать в папку mods")],
+         ["mrpack", tr("Для лаунчера (.mrpack)"), tr("Prism / Modrinth App сами создадут инстанс с этими модами; моды с Modrinth — ссылками, файл маленький")]].forEach(function (o) {
           var l = el("label", "pick"); var rb = el("input"); rb.type = "radio"; rb.name = "fmt"; rb.value = o[0]; rb.checked = o[0] === fmt;
           rb.onchange = function () { fmt = o[0]; nameRow.hidden = fmt !== "mrpack"; };
           var t = el("span"); t.appendChild(el("b", "", o[1])); t.appendChild(el("div", "hint", o[2])); t.style.whiteSpace = "normal";
@@ -808,35 +826,35 @@
         });
         c.appendChild(fwrap);
         var nameRow = el("div", "field"); nameRow.hidden = true;
-        nameRow.appendChild(el("label", "", "Название и версия сборки (видно при импорте)"));
+        nameRow.appendChild(el("label", "", tr("Название и версия сборки (видно при импорте)")));
         var nr = el("div", "inline"); nr.style.marginTop = "0";
         var nm = el("input"); nm.value = info.name; var ver = el("input"); ver.value = "1.0"; ver.style.flex = "0 0 80px";
         nr.appendChild(nm); nr.appendChild(ver); nameRow.appendChild(nr); c.appendChild(nameRow);
 
-        var gh = el("h3", "", "Моды (" + info.mods.length + ")"); var boxes = [];
-        var tg = el("button", "btn ghost small", "снять все"); tg.type = "button";
-        tg.onclick = function () { var on = tg.textContent === "выбрать все"; boxes.forEach(function (b) { b[0].checked = on; }); tg.textContent = on ? "снять все" : "выбрать все"; upd(); };
+        var gh = el("h3", "", tr("Моды (") + info.mods.length + ")"); var boxes = [];
+        var tg = el("button", "btn ghost small", tr("снять все")); tg.type = "button";
+        tg.onclick = function () { var on = tg.textContent === tr("выбрать все"); boxes.forEach(function (b) { b[0].checked = on; }); tg.textContent = on ? tr("снять все") : tr("выбрать все"); upd(); };
         gh.appendChild(tg); c.appendChild(gh);
         info.mods.forEach(function (m) {
           var l = el("label", "pick"); var cb = el("input"); cb.type = "checkbox"; cb.checked = !m.private; cb.onchange = upd;
           boxes.push([cb, m]); l.appendChild(cb); l.appendChild(el("span", "", m.name));
-          l.appendChild(el("span", "m", m.private ? "личный — выключен" : (m.link ? "Modrinth" : m.source === "github" ? "GitHub" : "файл")));
+          l.appendChild(el("span", "m", m.private ? tr("личный — выключен") : (m.link ? "Modrinth" : m.source === "github" ? "GitHub" : tr("файл"))));
           c.appendChild(l);
         });
-        var cancel = el("button", "btn ghost", "Отмена"); cancel.onclick = closeModal; f.appendChild(cancel);
-        var ok = el("button", "btn primary", "Сохранить…"); f.appendChild(ok);
-        function upd() { var n = boxes.filter(function (b) { return b[0].checked; }).length; ok.textContent = "Сохранить " + n + " " + plural(n, "мод", "мода", "модов") + "…"; ok.disabled = !n; }
+        var cancel = el("button", "btn ghost", tr("Отмена")); cancel.onclick = closeModal; f.appendChild(cancel);
+        var ok = el("button", "btn primary", tr("Сохранить…")); f.appendChild(ok);
+        function upd() { var n = boxes.filter(function (b) { return b[0].checked; }).length; ok.textContent = tr("Сохранить ") + n + " " + plural(n, tr("мод"), tr("мода"), tr("модов")) + "…"; ok.disabled = !n; }
         upd();
         ok.onclick = function () {
           var keys = boxes.filter(function (b) { return b[0].checked; }).map(function (b) { return b[1].key; });
           closeModal();
           api().export_pack(S.current, nm.value.trim(), ver.value.trim(), keys, fmt).then(function (res) {
             if (res.cancelled) return;
-            if (!res.ok) return toast(res.error || "Не удалось сохранить", true);
+            if (!res.ok) return toast(res.error || tr("Не удалось сохранить"), true);
             var kb = Math.round(res.size / 1024);
-            toast("Сохранено: " + res.path + "\n" + (res.fmt === "mrpack"
-              ? res.linked + " ссылками с Modrinth, " + res.embedded + " файлами внутри · " + kb + " КБ"
-              : res.embedded + " " + plural(res.embedded, "мод", "мода", "модов") + " · " + kb + " КБ"));
+            toast(tr("Сохранено: ") + res.path + "\n" + (res.fmt === "mrpack"
+              ? res.linked + tr(" ссылками с Modrinth, ") + res.embedded + tr(" файлами внутри · ") + kb + tr(" КБ")
+              : res.embedded + " " + plural(res.embedded, tr("мод"), tr("мода"), tr("модов")) + " · " + kb + tr(" КБ")));
           });
         };
       });
@@ -845,15 +863,28 @@
 
   function settings() {
     api().get_settings().then(function (st) {
-      modal("Настройки", function (c, f) {
+      modal(tr("Настройки"), function (c, f) {
+        var langField = el("div", "field");
+        var langLabel = el("label", "", tr("Язык"));
+        langLabel.htmlFor = "ui-language"; langField.appendChild(langLabel);
+        var langSelect = el("select"); langSelect.id = "ui-language";
+        [["ru", "Русский"], ["en", "English"]].forEach(function (entry) {
+          var option = el("option", "", entry[1]); option.value = entry[0]; langSelect.appendChild(option);
+        });
+        langSelect.value = language; langField.appendChild(langSelect); c.appendChild(langField);
         var pre = el("label", "pick"); var cb = el("input"); cb.type = "checkbox"; cb.checked = st.allow_pre;
-        pre.appendChild(cb); pre.appendChild(el("span", "", "Предлагать бета- и альфа-версии (если сейчас стоит релиз)")); c.appendChild(pre);
-        var fl = el("div", "field"); fl.appendChild(el("label", "", "Токен GitHub (необязательно) — без него GitHub даёт 60 проверок в час"));
-        var tok = el("input"); tok.type = "password"; tok.placeholder = st.has_token ? "токен сохранён — введи новый, чтобы заменить" : "ghp_…"; fl.appendChild(tok); c.appendChild(fl);
-        c.appendChild(el("div", "hint", "Не проверяются: " + (st.ignore || []).join(", ")));
-        var cancel = el("button", "btn ghost", "Отмена"); cancel.onclick = closeModal; f.appendChild(cancel);
-        var ok = el("button", "btn primary", "Сохранить");
-        ok.onclick = function () { api().set_settings(cb.checked, tok.value ? tok.value : null).then(function () { closeModal(); toast("Сохранено"); }); };
+        pre.appendChild(cb); pre.appendChild(el("span", "", tr("Предлагать бета- и альфа-версии (если сейчас стоит релиз)"))); c.appendChild(pre);
+        var fl = el("div", "field"); fl.appendChild(el("label", "", tr("Токен GitHub (необязательно) — без него GitHub даёт 60 проверок в час")));
+        var tok = el("input"); tok.type = "password"; tok.placeholder = st.has_token ? tr("токен сохранён — введи новый, чтобы заменить") : "ghp_…"; fl.appendChild(tok); c.appendChild(fl);
+        c.appendChild(el("div", "hint", tr("Не проверяются: ") + (st.ignore || []).join(", ")));
+        var cancel = el("button", "btn ghost", tr("Отмена")); cancel.onclick = closeModal; f.appendChild(cancel);
+        var ok = el("button", "btn primary", tr("Сохранить"));
+        ok.onclick = function () {
+          api().set_settings(cb.checked, tok.value ? tok.value : null, langSelect.value).then(function (updated) {
+            if (updated.language !== language) { window.location.reload(); return; }
+            closeModal(); toast(tr("Сохранено"));
+          });
+        };
         f.appendChild(ok);
       });
     });
@@ -870,33 +901,34 @@
     api().update_check().then(function (u) {
       if (!u || !u.available) return;
       var bar = document.getElementById("updbar"); bar.innerHTML = "";
-      bar.appendChild(el("span", "txt", "Доступна новая версия ModUp " + u.version + " (у тебя " + u.current + ")" +
+      bar.appendChild(el("span", "txt", tr("Доступна новая версия ModUp ") + u.version + tr(" (у тебя ") + u.current + ")" +
         (u.notes ? " — " + u.notes.split("\n")[0].replace(/^[-*#\s]+/, "") : "")));
-      var what = el("button", "btn ghost small", "Что нового"); what.type = "button";
+      var what = el("button", "btn ghost small", tr("Что нового")); what.type = "button";
       what.onclick = function () {
         modal("ModUp " + u.version, function (c, f) {
-          c.appendChild(el("div", "notes", u.notes || "Описание не указано."));
-          var pg = el("button", "btn ghost", "Страница релиза"); pg.onclick = function () { api().open_url(u.page); }; f.appendChild(pg);
-          var ok = el("button", "btn primary", "Обновить"); ok.onclick = function () { closeModal(); doSelfUpdate(u); }; f.appendChild(ok);
+          c.appendChild(el("div", "notes", u.notes || tr("Описание не указано.")));
+          var pg = el("button", "btn ghost", tr("Страница релиза")); pg.onclick = function () { api().open_url(u.page); }; f.appendChild(pg);
+          var ok = el("button", "btn primary", tr("Обновить")); ok.onclick = function () { closeModal(); doSelfUpdate(u); }; f.appendChild(ok);
         });
       };
-      var go = el("button", "btn primary small", "Обновить"); go.type = "button"; go.onclick = function () { doSelfUpdate(u); };
-      var later = el("button", "btn ghost small", "Позже"); later.type = "button"; later.onclick = function () { bar.hidden = true; };
+      var go = el("button", "btn primary small", tr("Обновить")); go.type = "button"; go.onclick = function () { doSelfUpdate(u); };
+      var later = el("button", "btn ghost small", tr("Позже")); later.type = "button"; later.onclick = function () { bar.hidden = true; };
       bar.appendChild(what); bar.appendChild(go); bar.appendChild(later); bar.hidden = false;
     });
   }
   function doSelfUpdate(u) {
     if (!u.can_apply) { api().open_url(u.page); return; }   // запуск не из exe — просто страница релиза
-    run("Скачиваю ModUp " + u.version + "…", api().update_apply()).then(function (res) {
-      if (!res.ok) return errorBox("Обновить ModUp не удалось", [{ title: "Ошибка", items: [res.error || "неизвестная"], bad: true }],
-        { ok: "Осталась текущая версия — ею можно пользоваться. Новую можно скачать вручную со страницы релиза." });
-      busy("ModUp " + res.version + " установлен — перезапускаюсь…");
+    run(tr("Скачиваю ModUp ") + u.version + "…", api().update_apply()).then(function (res) {
+      if (!res.ok) return errorBox(tr("Обновить ModUp не удалось"), [{ title: tr("Ошибка"), items: [res.error || tr("неизвестная")], bad: true }],
+        { ok: tr("Осталась текущая версия — ею можно пользоваться. Новую можно скачать вручную со страницы релиза.") });
+      busy("ModUp " + res.version + tr(" установлен — перезапускаюсь…"));
     });
   }
 
   function start() {
     api().init().then(function (st) {
       S.folders = st.folders; S.settings = st.settings;
+      initLanguage(st.settings.language);
       if (st.version) document.querySelector(".brand").appendChild(el("span", "ver", st.version));
       setTimeout(checkSelfUpdate, 1500);
       renderFolders(); renderMain(); renderDetail(); renderStatus();
@@ -904,8 +936,8 @@
     });
   }
   // Сбой в самом окне (ошибка кода, не ответ ядра) — тоже показываем, а не молчим.
-  window.addEventListener("error", function (e) { errorBox("Ошибка в окне ModUp", [{ title: "Ошибка", items: [String(e.message || e.error || e)], bad: true }]); });
-  window.addEventListener("unhandledrejection", function (e) { if (e.reason && e.reason.shown) return; errorBox("Ошибка в окне ModUp", [{ title: "Ошибка", items: [String(e.reason && e.reason.message || e.reason || "неизвестная")], bad: true }]); });
+  window.addEventListener("error", function (e) { errorBox(tr("Ошибка в окне ModUp"), [{ title: tr("Ошибка"), items: [String(e.message || e.error || e)], bad: true }]); });
+  window.addEventListener("unhandledrejection", function (e) { if (e.reason && e.reason.shown) return; errorBox(tr("Ошибка в окне ModUp"), [{ title: tr("Ошибка"), items: [String(e.reason && e.reason.message || e.reason || tr("неизвестная"))], bad: true }]); });
   if (window.pywebview && window.pywebview.api) start(); else window.addEventListener("pywebviewready", start);
 })();
 </script>

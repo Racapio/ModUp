@@ -11,6 +11,7 @@ import time
 import urllib.request
 import zipfile
 
+from .language import DEFAULT_LANGUAGE, tr
 from . import migrate, scan, sources, versions
 
 # MODUP_HOME — для тестов: настройки не в %APPDATA%\ModUp.
@@ -38,12 +39,12 @@ MOD_ALIASES = {"essential-container": "essential", "essential-loader": "essentia
 
 # Что переносится вместе с модами (из папки игры старой версии в новую). (ключ, подпись, путь, папка?)
 SETTINGS_ITEMS = [
-    ("options", "Настройки игры (управление, графика, звук)", ["options.txt", "optionsof.txt", "optionsshaders.txt"], False),
-    ("servers", "Список серверов", ["servers.dat"], False),
-    ("config", "Настройки модов (config)", ["config"], True),
-    ("resourcepacks", "Ресурс-паки", ["resourcepacks"], True),
-    ("shaderpacks", "Шейдеры", ["shaderpacks"], True),
-    ("screenshots", "Скриншоты", ["screenshots"], True),
+    ("options", ("Настройки игры (управление, графика, звук)", "Game options (controls, video, audio)"), ["options.txt", "optionsof.txt", "optionsshaders.txt"], False),
+    ("servers", ("Список серверов", "Server list"), ["servers.dat"], False),
+    ("config", ("Настройки модов (config)", "Mod settings (config)"), ["config"], True),
+    ("resourcepacks", ("Ресурс-паки", "Resource packs"), ["resourcepacks"], True),
+    ("shaderpacks", ("Шейдеры", "Shader packs"), ["shaderpacks"], True),
+    ("screenshots", ("Скриншоты", "Screenshots"), ["screenshots"], True),
 ]
 # Кэши модов внутри config — не настройки (у SkyHanni/Skyblocker/NEU это десятки тысяч файлов).
 MIGRATE_SKIP_DIRS = {"repo", "repos", "cache", "caches", "logs", "log", "temp", "tmp", "downloads",
@@ -79,7 +80,7 @@ def _now_iso():
 class Config:
     def __init__(self):
         self.data = {"folders": [], "github": {}, "ignore": list(DEFAULT_IGNORE), "skip": {},
-                     "allow_pre": False, "github_token": "", "game_version": {}}
+                     "allow_pre": False, "github_token": "", "game_version": {}, "language": DEFAULT_LANGUAGE}
         try:
             with open(CONFIG_PATH, encoding="utf-8") as f:
                 self.data.update(json.load(f))
@@ -178,7 +179,7 @@ class Engine:
         paths = [p for p in self.cfg["folders"]
                  if (not only or os.path.normcase(os.path.normpath(p)) in only_n) and os.path.isdir(p)]
         self.errors = []
-        self._set_progress("Читаю моды…")
+        self._set_progress(tr("Читаю моды…", "Reading mods…"))
         loaded = sources.run_parallel(lambda p: scan.load_mods(scan.describe_folder(p, self._launcher_of(p))), paths, workers=4)
         for f in loaded:
             override = self.cfg["game_version"].get(f.path)
@@ -187,7 +188,7 @@ class Engine:
             self.folders[f.path] = f
 
         all_mods = [m for f in loaded for m in f.mods]
-        self._set_progress(f"Сверяю {len(all_mods)} файлов с Modrinth…")
+        self._set_progress(tr("Сверяю {0} файлов с Modrinth…", "Checking {0} files against Modrinth…", len(all_mods)))
         try:
             ident = sources.modrinth_identify(sorted({m.sha1 for m in all_mods}))
         except sources.SourceError as e:
@@ -197,12 +198,12 @@ class Engine:
             projects = sources.modrinth_projects({v["project_id"] for v in ident.values()})
         except sources.SourceError as e:
             projects = {}
-            self.errors.append(f"Modrinth (описания): {e}")
+            self.errors.append(tr("Modrinth (описания): {0}", "Modrinth project details: {0}", e))
 
         # Версии проектов под каждую пару (загрузчик, версия игры) — один запрос на проект.
         need = sorted({(v["project_id"], f.loader or "fabric", f.game_version) for f in loaded for m in f.mods
                        if (v := ident.get(m.sha1))})
-        self._set_progress(f"Ищу новые версии ({len(need)} проектов на Modrinth)…")
+        self._set_progress(tr("Ищу новые версии ({0} проектов на Modrinth)…", "Looking for updates to {0} Modrinth projects…", len(need)))
 
         def fetch(k):
             try:
@@ -220,7 +221,7 @@ class Engine:
                 repo = self._repo_of(m)
                 if repo:
                     gh_need[repo] = None
-        self._set_progress(f"Проверяю GitHub ({len(gh_need)} репозиториев)…")
+        self._set_progress(tr("Проверяю GitHub ({0} репозиториев)…", "Checking {0} GitHub repositories…", len(gh_need)))
 
         def fetch_gh(repo):
             try:
@@ -272,7 +273,7 @@ class Engine:
             kind = "png" if m.icon_bytes[:4] == b"\x89PNG" else "jpeg"
             row["icon"] = f"data:image/{kind};base64," + base64.b64encode(m.icon_bytes).decode()
         if self._ignored(m):
-            row.update(source="ignored", status="Пропускается")
+            row.update(source="ignored", status=tr("Пропускается", "Ignored"))
             return row
         skip = self.cfg["skip"].get(row["group"], "")
         v = ident.get(m.sha1)
@@ -288,7 +289,7 @@ class Engine:
                        version=v.get("version_number") or row["version"], group="mr:" + v["project_id"])
             cands = mr_versions.get((v["project_id"], f.loader or "fabric", f.game_version))
             if isinstance(cands, Exception):
-                row.update(status="Ошибка проверки", reason=str(cands))
+                row.update(status=tr("Ошибка проверки", "Check failed"), reason=str(cands), check_failed=True)
                 return row
             upd = sources.pick_modrinth_update(v, cands or [], self.cfg["allow_pre"])
             if upd:
@@ -302,7 +303,7 @@ class Engine:
             row.update(source="github", repo=repo, page=f"https://github.com/{repo}")
             rel = gh_releases.get(repo)
             if isinstance(rel, Exception):
-                row.update(status="Ошибка проверки", reason=str(rel))
+                row.update(status=tr("Ошибка проверки", "Check failed"), reason=str(rel), check_failed=True)
                 return row
             upd, why = sources.pick_github_update(m.version, m.filename, rel or [], f.loader or "fabric",
                                                   f.game_version, self.cfg["allow_pre"])
@@ -310,8 +311,8 @@ class Engine:
             if not upd and why:
                 row["reason"] = why
             return row
-        row.update(status="Укажи источник",
-                   reason="Мода нет на Modrinth, и в нём не указан GitHub. Вставь ссылку один раз — запомню.")
+        row.update(status=tr("Укажи источник", "Choose a source"),
+                   reason=tr("Мода нет на Modrinth, и в нём не указан GitHub. Вставь ссылку один раз — запомню.", "No Modrinth project or GitHub URL was found for this mod. Enter its repository URL to check it for updates."))
         return row
 
     def _repo_of(self, m):
@@ -322,7 +323,7 @@ class Engine:
         row.update(source="modrinth", page=f"https://modrinth.com/mod/{m.modrinth_slug}")
         cands = getattr(self, "_slug_versions", {}).get((m.modrinth_slug, f.loader or "fabric", f.game_version))
         if isinstance(cands, Exception):
-            row.update(status="Ошибка проверки", reason=str(cands))
+            row.update(status=tr("Ошибка проверки", "Check failed"), reason=str(cands), check_failed=True)
             return row
         allow_pre = self.cfg["allow_pre"] or bool(__import__("re").search(r"(?i)(alpha|beta|pre|rc)", m.version or ""))
         best = None
@@ -332,7 +333,7 @@ class Engine:
             if best is None or v.get("date_published", "") > best.get("date_published", ""):
                 best = v
         if not best:
-            row.update(status="Актуальная", reason=f"на Modrinth нет сборки под {f.game_version}; укажи GitHub, если он есть")
+            row.update(status=tr("Актуальная", "Up to date"), reason=tr("на Modrinth нет сборки под {0}; укажи GitHub, если он есть", "Modrinth has no build for {0}. Add the GitHub repository if available.", f.game_version))
             return row
         upd = None
         if versions.compare(best.get("version_number", ""), m.version or "0") > 0:
@@ -345,12 +346,12 @@ class Engine:
 
     def _apply_update(self, row, upd, skip):
         if upd and skip and versions.compare(upd["version"], skip) <= 0:
-            row.update(status="Актуальная", reason=f"Версия {skip} пропущена тобой")
+            row.update(status=tr("Актуальная", "Up to date"), reason=tr("Версия {0} пропущена тобой", "You skipped version {0}", skip))
             return
         if upd:
-            row.update(update=upd, status="Есть обновление")
+            row.update(update=upd, status=tr("Есть обновление", "Update available"))
         else:
-            row["status"] = "Актуальная"
+            row["status"] = tr("Актуальная", "Up to date")
 
     def _problems(self, f, rows):
         out = []
@@ -361,22 +362,22 @@ class Engine:
         for mid, ms in by_id.items():
             if len(ms) > 1:
                 names = ", ".join(sorted(x.version or x.filename for x in ms))
-                out.append(f"{ms[0].name} стоит {len(ms)} раза ({names}) — оставь одну версию")
+                out.append(tr("{0} стоит {1} раза ({2}) — оставь одну версию", "Found {1} copies of {0} ({2}). Keep one version.", ms[0].name, len(ms), names))
                 for r in rows:
                     if r["id"] == mid:
-                        r["problem"] = "Дубль"
+                        r["problem"] = tr("Дубль", "Duplicate")
         for m in f.mods:
             if "(1)" in m.filename or "(2)" in m.filename:
-                out.append(f"{m.filename} — похоже, скачан повторно")
+                out.append(tr("{0} — похоже, скачан повторно", "{0} appears to be a duplicate download", m.filename))
                 for r in rows:
                     if r["filename"] == m.filename and not r["problem"]:
-                        r["problem"] = "Повторно скачан"
+                        r["problem"] = tr("Повторно скачан", "Duplicate download")
             if f.game_version and m.mc_dep is not None and not versions.mc_dependency_ok(m.mc_dep, f.game_version):
                 dep = m.mc_dep if isinstance(m.mc_dep, str) else " / ".join(map(str, m.mc_dep))
-                out.append(f"{m.name} требует Minecraft {dep}, а здесь {f.game_version}")
+                out.append(tr("{0} требует Minecraft {1}, а здесь {2}", "{0} requires Minecraft {1}, but this folder uses {2}", m.name, dep, f.game_version))
                 for r in rows:
                     if r["filename"] == m.filename:
-                        r["problem"] = "Другая версия игры"
+                        r["problem"] = tr("Другая версия игры", "Wrong Minecraft version")
         return out
 
     # ── состояние для окна ──
@@ -443,7 +444,7 @@ class Engine:
         rows = {r["key"]: r for r in self.rows.get(path, [])}
         todo = [rows[k] for k in keys if k in rows and rows[k]["update"]]
         if not todo:
-            return {"ok": False, "error": "Нечего обновлять"}
+            return {"ok": False, "error": tr("Нечего обновлять", "Nothing to update")}
         running = self.game_running(path)
         stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         bdir = os.path.join(self.backup_root(path), stamp)
@@ -452,7 +453,7 @@ class Engine:
         done, failed, manifest, failed_keys = [], [], [], []
         for i, r in enumerate(todo, 1):
             u = r["update"]
-            self._set_progress(f"Скачиваю {r['name']} ({i}/{len(todo)})…")
+            self._set_progress(tr("Скачиваю {0} ({1}/{2})…", "Downloading {0} ({1}/{2})…", r['name'], i, len(todo)))
             try:
                 tmp = os.path.join(tmpdir, u["filename"])
                 self._download(u, tmp)
@@ -523,7 +524,7 @@ class Engine:
                     os.remove(dest)
                 except OSError:
                     pass
-        raise RuntimeError(f"не скачался ({self.DOWNLOAD_TRIES} попытки): {getattr(last, 'reason', None) or last}")
+        raise RuntimeError(tr("не скачался ({0} попытки): {1}", "Download failed after {0} attempts: {1}", self.DOWNLOAD_TRIES, getattr(last, 'reason', None) or last))
 
     def _download_once(self, u, dest):
         req = urllib.request.Request(u["url"], headers={"User-Agent": sources.UA})
@@ -536,11 +537,11 @@ class Engine:
                 out.write(chunk)
                 h512.update(chunk); h256.update(chunk); h1.update(chunk)
         if u.get("sha512") and h512.hexdigest() != u["sha512"]:
-            raise RuntimeError("файл скачался с ошибкой (не сошёлся отпечаток)")
+            raise RuntimeError(tr("файл скачался с ошибкой (не сошёлся отпечаток)", "Downloaded file failed its checksum check"))
         if u.get("sha256") and h256.hexdigest() != u["sha256"]:
-            raise RuntimeError("файл скачался с ошибкой (не сошёлся отпечаток)")
+            raise RuntimeError(tr("файл скачался с ошибкой (не сошёлся отпечаток)", "Downloaded file failed its checksum check"))
         if u.get("size") and os.path.getsize(dest) != u["size"]:
-            raise RuntimeError("файл скачался не целиком")
+            raise RuntimeError(tr("файл скачался не целиком", "The download is incomplete"))
 
     @staticmethod
     def _same_file(fp, u):
@@ -563,7 +564,7 @@ class Engine:
         """Вернуть последнее обновление этой папки."""
         b = self.list_backups(path)
         if not b:
-            return {"ok": False, "error": "Бэкапов нет — откатывать нечего."}
+            return {"ok": False, "error": tr("Бэкапов нет — откатывать нечего.", "No backups are available to roll back.")}
         bdir = os.path.join(self.backup_root(path), b[0])
         man = json.load(open(os.path.join(bdir, "manifest.json"), encoding="utf-8"))
         restored = []
@@ -664,12 +665,12 @@ class Engine:
         rows = {r["key"]: r for r in (self.rows.get(path) or [])}
         chosen = [rows[k] for k in keys if k in rows]
         if not chosen:
-            return {"ok": False, "error": "Не выбрано ни одного мода"}
+            return {"ok": False, "error": tr("Не выбрано ни одного мода", "Select at least one mod")}
         game = self.cfg["game_version"].get(path) or f.game_version
         cfg_dir = os.path.join(os.path.dirname(os.path.normpath(path)), "config")
         tmp = dest + ".part"
         linked = embedded = cfg_files = 0
-        self._set_progress("Собираю сборку…")
+        self._set_progress(tr("Собираю сборку…", "Building the modpack…"))
         try:
             with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
                 if fmt == "mrpack":
@@ -689,7 +690,7 @@ class Engine:
                     if f.loader_version:
                         deps[self.LOADER_DEP.get(loader, loader)] = f.loader_version
                     index = {"formatVersion": 1, "game": "minecraft", "versionId": version or "1.0",
-                             "name": name or f.name, "summary": f"Собрано в ModUp: {len(chosen)} модов, Minecraft {game}",
+                             "name": name or f.name, "summary": tr("Собрано в ModUp: {0} модов, Minecraft {1}", "Created with ModUp: {0} mods for Minecraft {1}", len(chosen), game),
                              "files": files, "dependencies": deps}
                     z.writestr("modrinth.index.json", json.dumps(index, ensure_ascii=False, indent=2))
                     prefix = "overrides/"
@@ -721,10 +722,10 @@ class Engine:
         """Что скачать, чтобы собрать эту папку под версию target. Исходную папку не меняет."""
         target = (target or "").strip()
         if not target:
-            return {"ok": False, "error": "Укажи версию игры"}
+            return {"ok": False, "error": tr("Укажи версию игры", "Enter a Minecraft version")}
         f = scan.load_mods(scan.describe_folder(path, self._launcher_of(path)))
         loader = f.loader or "fabric"
-        self._set_progress(f"Читаю {len(f.mods)} модов…")
+        self._set_progress(tr("Читаю {0} модов…", "Reading {0} mods…", len(f.mods)))
         try:
             ident = sources.modrinth_identify(sorted({m.sha1 for m in f.mods}))
             projects = sources.modrinth_projects({v["project_id"] for v in ident.values()})
@@ -751,7 +752,7 @@ class Engine:
                  if m.sha1 not in ident and m.modrinth_slug and (m.filename in guessed or not self._repo_of(m))}
         repos = {self._repo_of(m) for m in live
                  if m.sha1 not in ident and m.filename not in guessed and self._repo_of(m)}
-        self._set_progress(f"Ищу сборки под {target} ({len(mr_ids) + len(slugs)} на Modrinth, {len(repos)} на GitHub)…")
+        self._set_progress(tr("Ищу сборки под {0} ({1} на Modrinth, {2} на GitHub)…", "Looking for builds for {0} ({1} Modrinth projects, {2} GitHub repositories)…", target, len(mr_ids) + len(slugs), len(repos)))
         mr = dict(sources.run_parallel(fetch, sorted(mr_ids | slugs)))
         gh = dict(sources.run_parallel(fetch_gh, sorted(repos), workers=4))
         self._save_gh_cache()
@@ -763,7 +764,7 @@ class Engine:
                    "status": "missing", "note": "", "to": None, "sel": False, "page": ""}
             v = ident.get(m.sha1)
             if self._ignored(m):
-                row.update(status="skip", note="в списке пропускаемых — перенеси сам")
+                row.update(status="skip", note=tr("в списке пропускаемых — перенеси сам", "This mod is ignored. Move it manually."))
                 rows.append(row)
                 continue
             if v:
@@ -772,7 +773,7 @@ class Engine:
                            version=v.get("version_number") or row["version"],
                            page=f"https://modrinth.com/mod/{p.get('slug') or v['project_id']}")
                 if target in (v.get("game_versions") or []):
-                    row.update(status="same", sel=True, note=f"этот же файл подходит и для {target}")
+                    row.update(status="same", sel=True, note=tr("этот же файл подходит и для {0}", "This file also supports {0}", target))
                 else:
                     self._fill_mr(row, mr.get(v["project_id"]), target,
                                   newest=self.cfg["allow_pre"] or v.get("version_type", "release") != "release")
@@ -784,15 +785,15 @@ class Engine:
                             pre = self.cfg["allow_pre"] or bool(re.search(r"(?i)(alpha|beta|pre|rc|snapshot)", m.version or ""))
                             upd, sure = migrate.pick_github(rel, loader, target, newest=pre)
                             if upd and sure:
-                                row.update(to=upd, sel=True, source="github", page=f"https://github.com/{repo}", note="с GitHub",
+                                row.update(to=upd, sel=True, source="github", page=f"https://github.com/{repo}", note=tr("с GitHub", "From GitHub"),
                                            status="beta" if upd["type"] != "release" else "ready")
                             else:
-                                row["note"] = f"нет сборки под {target} ни на Modrinth, ни на GitHub"
+                                row["note"] = tr("нет сборки под {0} ни на Modrinth, ни на GitHub", "No build for {0} on Modrinth or GitHub", target)
             elif m.modrinth_slug and (m.filename in guessed or not self._repo_of(m)):
                 row.update(source="modrinth", page=f"https://modrinth.com/mod/{m.modrinth_slug}")
                 self._fill_mr(row, mr.get(m.modrinth_slug), target)
                 if m.filename in guessed and row["status"] != "error":
-                    row["note"] = (row["note"] + " · " if row["note"] else "") + "файл не с Modrinth — нашёл мод по названию"
+                    row["note"] = (row["note"] + " · " if row["note"] else "") + tr("файл не с Modrinth — нашёл мод по названию", "Matched the mod by name because the file did not come from Modrinth")
                 repo = self._repo_of(m)
                 if row["status"] == "missing" and repo:
                     rel = fetch_gh(repo)[1]
@@ -800,7 +801,7 @@ class Engine:
                         pre = self.cfg["allow_pre"] or bool(re.search(r"(?i)(alpha|beta|pre|rc|snapshot)", m.version or ""))
                         upd, sure = migrate.pick_github(rel, loader, target, newest=pre)
                         if upd and sure:
-                            row.update(to=upd, sel=True, source="github", page=f"https://github.com/{repo}", note="с GitHub",
+                            row.update(to=upd, sel=True, source="github", page=f"https://github.com/{repo}", note=tr("с GitHub", "From GitHub"),
                                        status="beta" if upd["type"] != "release" else "ready")
             elif self._repo_of(m):
                 repo = self._repo_of(m)
@@ -815,14 +816,14 @@ class Engine:
                         row.update(to=upd, sel=True, status="beta" if upd["type"] != "release" else "ready")
                     elif upd:
                         row.update(to=upd, status="manual",
-                                   note=f"в новейшем релизе не указана версия игры — проверь, что он под {target}")
+                                   note=tr("в новейшем релизе не указана версия игры — проверь, что он под {0}", "The latest release does not specify a Minecraft version. Check whether it supports {0}.", target))
                     else:
-                        row["note"] = f"в релизах на GitHub нет сборки под {target}"
+                        row["note"] = tr("в релизах на GitHub нет сборки под {0}", "No GitHub release contains a build for {0}", target)
             if row["status"] == "missing" and not row["note"]:
                 if m.mc_dep is not None and versions.mc_dependency_ok(m.mc_dep, target):
-                    row.update(status="same", sel=True, note=f"по описанию мода подходит и для {target}")
+                    row.update(status="same", sel=True, note=tr("по описанию мода подходит и для {0}", "The mod metadata also lists support for {0}", target))
                 else:
-                    row["note"] = "источник неизвестен (нет на Modrinth и не указан GitHub)"
+                    row["note"] = tr("источник неизвестен (нет на Modrinth и не указан GitHub)", "No Modrinth project or GitHub repository is known for this mod")
             rows.append(row)
 
         # Обязательные зависимости новых версий, которых в сборке нет (например, новая библиотека).
@@ -832,7 +833,7 @@ class Engine:
                 if d not in have_pids:
                     dep_ids.setdefault(d, []).append(r["name"])
         if dep_ids:
-            self._set_progress(f"Проверяю зависимости ({len(dep_ids)})…")
+            self._set_progress(tr("Проверяю зависимости ({0})…", "Checking {0} dependencies…", len(dep_ids)))
             dep_mr = dict(sources.run_parallel(fetch, sorted(dep_ids)))
             try:
                 dep_projects = sources.modrinth_projects(set(dep_ids))
@@ -844,7 +845,7 @@ class Engine:
                        "status": "missing", "note": "", "to": None, "sel": False, "dep": True,
                        "page": f"https://modrinth.com/mod/{p.get('slug') or pid}"}
                 self._fill_mr(row, dep_mr.get(pid), target)
-                row["note"] = "нужна для: " + ", ".join(sorted(set(need))) + (f" — {row['note']}" if row["note"] else "")
+                row["note"] = tr("нужна для: ", "Required by: ") + ", ".join(sorted(set(need))) + (f" — {row['note']}" if row["note"] else "")
                 row.pop("deps", None)
                 rows.append(row)
 
@@ -909,7 +910,7 @@ class Engine:
                 files += 1
                 size += sz
             if files:
-                out.append({"key": key, "label": label, "files": files, "size": size})
+                out.append({"key": key, "label": tr(*label), "files": files, "size": size})
         return out
 
     @staticmethod
@@ -940,6 +941,7 @@ class Engine:
         for key, label, names, is_dir in SETTINGS_ITEMS:
             if key not in keys:
                 continue
+            label = tr(*label)
             n = 0
             for src, rel, _sz in self._settings_files(src_game, key, names, is_dir):
                 dst = os.path.join(dst_game, rel)
@@ -964,7 +966,8 @@ class Engine:
     @staticmethod
     def _files_word(n):
         n10, n100 = n % 10, n % 100
-        return "файл" if n10 == 1 and n100 != 11 else "файла" if 2 <= n10 <= 4 and not 12 <= n100 <= 14 else "файлов"
+        russian = "файл" if n10 == 1 and n100 != 11 else "файла" if 2 <= n10 <= 4 and not 12 <= n100 <= 14 else "файлов"
+        return tr(russian, "file" if n == 1 else "files")
 
     def _fill_mr(self, row, cands, target, newest=False):
         if isinstance(cands, Exception):
@@ -972,11 +975,11 @@ class Engine:
             return
         v = migrate.pick_modrinth(cands, newest)
         if not v:
-            row["note"] = f"на Modrinth нет сборки под {target}"
+            row["note"] = tr("на Modrinth нет сборки под {0}", "Modrinth has no build for {0}", target)
             return
         upd = migrate.modrinth_file(v)
         if not upd:
-            row["note"] = "у версии на Modrinth нет файла"
+            row["note"] = tr("у версии на Modrinth нет файла", "The Modrinth release has no downloadable file")
             return
         row.update(to=upd, sel=True, status="ready" if upd["type"] == "release" else "beta")
         row["deps"] = [d["project_id"] for d in (v.get("dependencies") or [])
@@ -1001,17 +1004,17 @@ class Engine:
         обрыва связи качает только недостающее. retry=True — «Докачать»: только keys, остальное в папке не трогаем."""
         mg = getattr(self, "_migration", None)
         if not mg:
-            return {"ok": False, "error": "Сначала подбери моды"}
+            return {"ok": False, "error": tr("Сначала подбери моды", "Find compatible mods first")}
         src = mg["path"]
         dest = resolve_mods_dir(dest)
         if not dest or dest == ".":
-            return {"ok": False, "error": "Не выбрана папка"}
+            return {"ok": False, "error": tr("Не выбрана папка", "Choose a destination folder")}
         if os.path.normcase(dest) == os.path.normcase(os.path.normpath(src)):
-            return {"ok": False, "error": "Это та же папка, откуда переносим — выбери папку mods инстанса новой версии"}
+            return {"ok": False, "error": tr("Это та же папка, откуда переносим — выбери папку mods инстанса новой версии", "Choose the mods folder for the new version. This is the source folder.")}
         todo = [mg["rows"][k] for k in keys
                 if k in mg["rows"] and (mg["rows"][k]["to"] or mg["rows"][k]["status"] == "same")]
         if not todo:
-            return {"ok": False, "error": "Ничего не выбрано"}
+            return {"ok": False, "error": tr("Ничего не выбрано", "Nothing selected")}
         os.makedirs(dest, exist_ok=True)
         stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         bdir = os.path.join(self.backup_root(dest), stamp)
@@ -1045,9 +1048,9 @@ class Engine:
         for i, r in enumerate(todo, 1):
             if r["key"] in have:
                 kept.append(r["name"])
-                done.append(f"{r['name']} — уже был скачан")
+                done.append(tr("{0} — уже был скачан", "{0} is already downloaded", r['name']))
                 continue
-            self._set_progress(f"Скачиваю {r['name']} ({i}/{len(todo)})…")
+            self._set_progress(tr("Скачиваю {0} ({1}/{2})…", "Downloading {0} ({1}/{2})…", r['name'], i, len(todo)))
             try:
                 name = wanted[r["key"]][0]
                 fp = os.path.join(dest, name)
@@ -1057,7 +1060,7 @@ class Engine:
                     moved.append({"old": name, "new": ""})
                 if r["status"] == "same":
                     shutil.copy2(os.path.join(src, name), fp)
-                    done.append(f"{r['name']} {r['version']} (тот же файл)")
+                    done.append(tr("{0} {1} (тот же файл)", "{0} {1} (same file)", r['name'], r['version']))
                 else:
                     u = r["to"]
                     tmp = os.path.join(tmpdir, name)
@@ -1071,7 +1074,7 @@ class Engine:
         settings_done, settings_man = [], []
         src_game, dst_game = game_dir_of(src), game_dir_of(dest)
         if extras and not retry and src_game and dst_game and os.path.normcase(src_game) != os.path.normcase(dst_game):
-            self._set_progress("Переношу настройки, серверы, паки и скриншоты…")
+            self._set_progress(tr("Переношу настройки, серверы, паки и скриншоты…", "Copying settings, servers, packs, and screenshots…"))
             settings_done, s_failed, settings_man = self._copy_settings(src_game, dst_game, set(extras), bdir)
             failed += s_failed
         if moved or added or settings_man:
@@ -1106,18 +1109,18 @@ class Engine:
     def _write_report(bdir, mg, keys, done, failed, settings_done, retry=False):
         """Отчёт переноса рядом с бэкапом: что перенесено, что нет и почему — можно переслать, если что-то не так."""
         chosen = set(keys)
-        lines = [f"ModUp — {'докачка' if retry else 'перенос'} на Minecraft {mg['target']} ({mg['loader']}), {_now_iso()}",
-                 f"Откуда: {mg['path']}", ""]
-        lines += ["Перенесено:"] + [f"  + {x}" for x in done] + [""]
+        lines = [tr("ModUp — {0} на Minecraft {1} ({2}), {3}", "ModUp — {0} for Minecraft {1} ({2}), {3}", tr("докачка", "download retry") if retry else tr("перенос", "migration"), mg['target'], mg['loader'], _now_iso()),
+                 tr("Откуда: {0}", "Source: {0}", mg['path']), ""]
+        lines += [tr("Перенесено:", "Migrated:")] + [f"  + {x}" for x in done] + [""]
         if settings_done:
-            lines += ["Настройки и файлы:"] + [f"  + {x}" for x in settings_done] + [""]
+            lines += [tr("Настройки и файлы:", "Settings and files:")] + [f"  + {x}" for x in settings_done] + [""]
         if failed:
-            lines += ["Не вышло:"] + [f"  ! {x}" for x in failed] + [""]
+            lines += [tr("Не вышло:", "Failed:")] + [f"  ! {x}" for x in failed] + [""]
         rest = [] if retry else [r for r in mg["rows"].values() if r["key"] not in chosen]
         if rest:
-            lines.append("Не перенесено:")
+            lines.append(tr("Не перенесено:", "Skipped:"))
             for r in sorted(rest, key=lambda r: r["name"].lower()):
-                why = r["note"] or ("снята галочка" if (r["to"] or r["status"] == "same") else r["status"])
+                why = r["note"] or (tr("снята галочка", "deselected") if (r["to"] or r["status"] == "same") else r["status"])
                 lines.append(f"  - {r['name']} [{r['key']}] — {why}")
         try:
             with open(os.path.join(bdir, "report.txt"), "w", encoding="utf-8-sig") as fh:
@@ -1130,7 +1133,7 @@ class Engine:
     def set_github(self, mod_id, url):
         repo = scan.github_repo(url) or (url.strip() if url.count("/") == 1 else "")
         if not repo:
-            return {"ok": False, "error": "Нужна ссылка вида https://github.com/автор/мод"}
+            return {"ok": False, "error": tr("Нужна ссылка вида https://github.com/автор/мод", "Enter a URL like https://github.com/owner/mod")}
         self.cfg["github"][mod_id] = repo
         self.cfg.save()
         return {"ok": True, "repo": repo}

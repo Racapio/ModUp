@@ -17,7 +17,7 @@ def main():
     updater.cleanup_old()   # ModUp.old.exe от прошлого самообновления
     api = Api()
     window = webview.create_window(
-        f"ModUp {updater.VERSION} — обновление модов", resource("ui", "index.html"), js_api=api,
+        f"ModUp {updater.VERSION}", resource("ui", "index.html"), js_api=api,
         width=1280, height=820, min_size=(900, 600), background_color="#0e1116",
     )
     api.attach(window)

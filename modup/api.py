@@ -3,6 +3,7 @@ import os
 import threading
 import webbrowser
 
+from .language import normalize_language, select_language, tr
 from . import migrate, scan, updater
 from .engine import Engine
 
@@ -10,6 +11,7 @@ from .engine import Engine
 class Api:
     def __init__(self):
         self._engine = Engine()
+        select_language(self._engine.cfg["language"])
         self._window = None
         self._busy = threading.Lock()
 
@@ -35,7 +37,7 @@ class Api:
     def update_apply(self):
         info = getattr(self, "_update", None)
         if not info or not info.get("available"):
-            return {"ok": False, "error": "Обновление не найдено — перезапусти ModUp"}
+            return {"ok": False, "error": tr("Обновление не найдено — перезапусти ModUp", "Update not found. Restart ModUp and try again.")}
 
         def go():
             exe = updater.apply(info, progress=self._engine._set_progress)
@@ -100,7 +102,7 @@ class Api:
 
     def check(self, paths=None):
         if not self._busy.acquire(blocking=False):
-            return {"ok": False, "error": "Уже идёт проверка"}
+            return {"ok": False, "error": tr("Уже идёт проверка", "A check is already running")}
         try:
             self._engine.check(only=paths or None)
             return {"ok": True, "folders": self._engine.folder_list(), "errors": self._engine.errors}
@@ -112,7 +114,7 @@ class Api:
 
     def apply(self, path, keys):
         if not self._busy.acquire(blocking=False):
-            return {"ok": False, "error": "Подожди — идёт другая операция"}
+            return {"ok": False, "error": tr("Подожди — идёт другая операция", "Another operation is in progress")}
         try:
             return self._engine.apply(path, keys or [])
         except Exception as ex:
@@ -139,7 +141,7 @@ class Api:
 
     def _locked(self, fn):
         if not self._busy.acquire(blocking=False):
-            return {"ok": False, "error": "Подожди — идёт другая операция"}
+            return {"ok": False, "error": tr("Подожди — идёт другая операция", "Another operation is in progress")}
         try:
             return fn()
         except Exception as ex:
@@ -156,8 +158,8 @@ class Api:
         import re
         import webview
         ext = "mrpack" if fmt == "mrpack" else "zip"
-        safe = re.sub(r'[\\/:*?"<>|]+', "_", (name or "сборка").strip()) or "сборка"
-        label = "Modrinth-пак" if ext == "mrpack" else "Архив"
+        safe = re.sub(r'[\\/:*?"<>|]+', "_", (name or tr("сборка", "modpack")).strip()) or tr("сборка", "modpack")
+        label = tr("Modrinth-пак", "Modrinth modpack") if ext == "mrpack" else tr("Архив", "Archive")
         res = self._window.create_file_dialog(webview.SAVE_DIALOG, save_filename=f"{safe}-{version or '1.0'}.{ext}",
                                               file_types=(f"{label} (*.{ext})",))
         if not res:
@@ -196,7 +198,7 @@ class Api:
 
     def rollback(self, path):
         if not self._busy.acquire(blocking=False):
-            return {"ok": False, "error": "Подожди — идёт другая операция"}
+            return {"ok": False, "error": tr("Подожди — идёт другая операция", "Another operation is in progress")}
         try:
             return self._engine.rollback(path)
         except Exception as ex:
@@ -220,15 +222,19 @@ class Api:
 
     def get_settings(self):
         c = self._engine.cfg
-        return {"allow_pre": c["allow_pre"], "has_token": bool(c["github_token"]), "ignore": c["ignore"]}
+        return {"allow_pre": c["allow_pre"], "has_token": bool(c["github_token"]), "ignore": c["ignore"],
+                "language": normalize_language(c["language"])}
 
-    def set_settings(self, allow_pre=None, github_token=None):
+    def set_settings(self, allow_pre=None, github_token=None, language=None):
         c = self._engine.cfg
         if allow_pre is not None:
             c.data["allow_pre"] = bool(allow_pre)
         if github_token is not None:
             c.data["github_token"] = github_token.strip()
+        if language in ("ru", "en"):
+            c.data["language"] = language
         c.save()
+        select_language(c["language"])
         return self.get_settings()
 
     # ── внешнее ──
