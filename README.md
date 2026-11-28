@@ -1,4 +1,16 @@
-# ModUp — обновление модов Minecraft
+# ModUp — Minecraft Mod Updater
+
+ModUp checks your Minecraft mods for updates on Modrinth and GitHub Releases. It matches downloads to each instance's Minecraft version and mod loader, and can find your Prism Launcher and MultiMC instances automatically.
+
+**[Download ModUp.exe](https://github.com/Racapio/ModUp/releases/latest/download/ModUp.exe)** · [Описание на русском](#русский)
+
+- Update selected mods in one folder or across all your instances. ModUp backs up the old files so you can roll back.
+- Find duplicate mods, duplicate downloads, and mods built for another Minecraft version.
+- Migrate to a different Minecraft version by downloading compatible mods into a separate folder. Choose which settings, server lists, resource packs, shader packs, and screenshots to copy.
+
+Run `ModUp.exe` on Windows 10 or 11, then choose **Add folder** or **Find instances**. English is the default. To switch to Russian, go to **Settings → Language**.
+
+## Русский
 
 **Скачать:** [последняя версия ModUp.exe](https://github.com/Racapio/ModUp/releases/latest). Дальше ModUp обновляется сам: при запуске проверяет релизы и предлагает обновиться.
 
